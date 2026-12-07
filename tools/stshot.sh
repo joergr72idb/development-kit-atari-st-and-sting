@@ -1,0 +1,29 @@
+#!/bin/sh
+# Headless Hatari run: boots EmuTOS with stdisk/ as drive C, starts a program, takes a screenshot.
+#   tools/stshot.sh <PRG on drive C or -> <seconds> <out.png> [keys]
+# keys: sent one by one after half of the time - single characters or ST scan codes
+#       (57 = space, 28 = Return, 1 = Esc), e.g. "57" or "y 28". No window, no sound.
+set -e
+K="$(cd "$(dirname "$0")/.." && pwd)"
+PRG="$1"; SECS="${2:-10}"; OUT="${3:-$K/build/shot.png}"; KEYS="${4:-}"
+B="$K/build/hatari"; mkdir -p "$B/home" "$B/shot"; rm -f "$B/fifo" "$B/shot"/*.png
+AUTO=""; [ "$PRG" = "-" ] || AUTO="--auto C:\\$PRG"
+HOME="$B/home" XDG_CONFIG_HOME="$B/home/.config" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
+    timeout $((SECS + 30)) hatari $("$K/tools/hatari-opts.sh") --screenshot-dir "$B/shot" \
+    --cmd-fifo "$B/fifo" $AUTO >"$B/shot.log" 2>&1 &
+pid=$!
+i=0; while [ ! -p "$B/fifo" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+[ -p "$B/fifo" ] || { echo "Hatari did not start, see $B/shot.log"; exit 1; }
+if [ -n "$KEYS" ]; then
+    sleep $((SECS / 2))
+    for k in $KEYS; do echo "hatari-event keypress $k" > "$B/fifo"; sleep 0.3; done
+    sleep $((SECS - SECS / 2))
+else
+    sleep "$SECS"
+fi
+echo "hatari-shortcut screenshot" > "$B/fifo"; sleep 1
+echo "hatari-shortcut quit" > "$B/fifo"
+wait $pid 2>/dev/null || true
+f=$(ls "$B/shot"/*.png 2>/dev/null | head -1)
+[ -n "$f" ] || { echo "no screenshot, see $B/shot.log"; exit 1; }
+mv "$f" "$OUT"; echo "screenshot: $OUT"

@@ -1,0 +1,5 @@
+opt/
+src/
+build/
+stdisk/*.TOS
+stdisk/*.PRG
