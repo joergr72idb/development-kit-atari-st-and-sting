@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "atari-st": {
+      "type": "stdio",
+      "command": "python3",
+      "args": ["tools/st_mcp.py"]
+    }
+  }
+}

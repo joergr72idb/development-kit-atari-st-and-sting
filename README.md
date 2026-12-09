@@ -38,6 +38,7 @@ make run PRG=-                # just the EmuTOS desktop
 make shot                     # no window: screenshot after 8 s -> build/shot.png
 make shot PRG=HELLO.TOS SECONDS=12 KEYS='57'   # 57 = space: ends HELLO
 make LIBC=cmini               # with libcmini: HELLO.TOS 13 KB instead of 109 KB
+make mcp                      # Hatari for an AI agent (see "Debugging with an AI agent")
 ```
 
 `stdisk/` is drive **C:** in Hatari (GEMDOS hard disk emulation): put programs and data there.
@@ -54,12 +55,57 @@ EmuTOS's 192 KB image reports itself as TOS 1.04, like a typical ST.
 
 ```sh
 opt/cross/bin/m68k-atari-mintelf-gcc -O2 -m68000 -o MYPROG.TOS myprog.c
+gst2ascii MYPROG.TOS > MYPROG.sym        # optional: the names for the debugger (make mcp)
 opt/cross/bin/m68k-atari-mintelf-strip MYPROG.TOS
 cp MYPROG.TOS stdisk/ && make run PRG=MYPROG.TOS
 ```
 
 `.TOS` = text program (console), `.PRG` = GEM program (with the mouse and windows, gemlib: `-lgem`).
 On a real ST: copy the file to a floppy, a hard disk or an SD card adapter.
+
+## Debugging with an AI agent (MCP)
+
+`tools/st_mcp.py` is an [MCP](https://modelcontextprotocol.io) server (stdio, Python standard
+library only) that lets an AI agent such as Claude Code drive the emulated ST and debug a program
+in it. `make mcp` starts Hatari through `tools/st_ctl.py`, which holds Hatari's debugger and
+command FIFO and offers them on a control socket (`build/hatari/mcp/ctl.sock`, owner-only). Hatari
+itself is not patched: its debugger, breakpoints and symbol loading are its own.
+
+```sh
+make mcp                          # Hatari in a window, HELLO.TOS starts after each reset
+make mcp PRG=MYPROG.TOS           # another program on drive C; PRG=- = the desktop
+make mcp MCP_HIDDEN=1             # no window
+```
+
+The kit's `.mcp.json` registers the server as `atari-st` for Claude Code started in this folder
+(it asks once whether to use it). Hatari has to be running (`make mcp`) before the agent uses the
+tools.
+
+| Tools | |
+|---|---|
+| `screen_text`, `console_log`, `screenshot`, `type_text`, `press_key`, `wait`, `reset`, `quit` | the ST as a user sees it. Text: what TOS programs write to the console (Hatari's `--conout 2`), rebuilt as a screen; GEM and graphics: `screenshot` |
+| `registers`, `read_memory`, `write_memory`, `disassemble` | addresses as `$FC0000`, `0xFC0000`, a symbol (`main`) or an expression (`(a7+4)`, `TEXT+$110`) |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | Hatari's conditional breakpoints (`d0 = 1`, `(a0).w = $4e75`); `step` over=true steps over `bsr`/`jsr` |
+| `start_program`, `load_symbols` | restart the program (warm reset), stop at its first instruction, load its names, run to `main` |
+| `debug` | any command of Hatari's debugger (`info gemdos`, `info basepage`, `symbols name ...`, `e ...`) |
+
+`make` writes `build/HELLO.sym` (Hatari's `gst2ascii`, before the program is stripped; the
+program stays the same). Hatari places the names itself, from the program's TEXT address.
+
+A session with HELLO.TOS (tested 2026-12-09 on Debian 13 with Hatari 2.5.0, with and without a
+window):
+
+| Tool call | Answer |
+|---|---|
+| `start_program` symbols=`build/HELLO.sym` | stopped at the first instruction ($E81C = TEXT), 580 symbols, then at `main` ($E92C) |
+| `disassemble` addr=`main` | `trap #$0E` (Getrez), `jsr (a3)` with `lea puts,a3` |
+| `breakpoint` add `puts`, `continue` | stopped at `puts` ($1110E) |
+| `read_memory` addr=`(a7+4)` | its argument: `Hello from the Atari ST!` |
+| `step` over=true, `breakpoint` clear, `continue`, `screen_text` | HELLO's text and `Press a key.` |
+| `type_text` `Hi! a@b.c (x+y)=1; "ok"?` + Return (to a key test program) | exactly these characters (UK keyboard) |
+
+When the agent's connection ends, its breakpoints are removed and a stopped ST runs on. Keys and
+screenshots work only while the ST runs (Hatari reads its FIFO between frames).
 
 ## STinG
 

@@ -3,3 +3,4 @@ src/
 build/
 stdisk/*.TOS
 stdisk/*.PRG
+__pycache__/

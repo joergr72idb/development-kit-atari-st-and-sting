@@ -4,6 +4,8 @@
 #   make run [PRG=HELLO.TOS]      Hatari in a window; PRG starts by itself after boot (- = desktop)
 #   make shot [PRG=..] [SECONDS=8] [KEYS='57']   headless: screenshot after SECONDS -> build/shot.png
 #   make LIBC=cmini               the same with libcmini: ~10 KB programs instead of ~100 KB
+#   make mcp [PRG=..] [MCP_HIDDEN=1]   Hatari for an AI agent (tools/st_mcp.py, .mcp.json): keys,
+#                                 screen, memory, breakpoints; MCP_HIDDEN=1: no window
 #   make ver                      compiler and emulator versions
 # A program of your own: see README ("Your own program").
 
@@ -33,7 +35,7 @@ ifneq ($(shell cat build/libc.txt 2>/dev/null),$(LIBC_ID))
 $(shell mkdir -p build && echo "$(LIBC_ID)" > build/libc.txt && rm -f build/*.TOS)
 endif
 
-.PHONY: all run shot ver clean
+.PHONY: all run shot mcp ver clean
 
 all: $(SAMPLES)
 	@mkdir -p stdisk && cp $(SAMPLES) stdisk/
@@ -41,6 +43,7 @@ all: $(SAMPLES)
 build/HELLO.TOS: samples/hello.c
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ $(CRT) $< $(LIBS)
+	gst2ascii $@ > $(@:.TOS=.sym) 2>/dev/null   # the names for Hatari's debugger (make mcp)
 	$(STRIP) $@
 
 run: all
@@ -50,8 +53,12 @@ run: all
 shot: all
 	tools/stshot.sh $(PRG) $(SECONDS) $(K)/build/shot.png "$(KEYS)"
 
+MCP_HIDDEN ?=
+mcp: all
+	python3 tools/st_ctl.py $(if $(MCP_HIDDEN),--hidden) $(if $(filter -,$(PRG)),,$(PRG))
+
 ver:
 	@$(CC) --version | head -1; hatari --version 2>/dev/null | head -1; ls opt/emutos/*uk.img
 
 clean:
-	rm -f build/*.TOS build/shot.png
+	rm -f build/*.TOS build/*.sym build/shot.png
