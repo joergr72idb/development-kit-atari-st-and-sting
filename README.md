@@ -113,6 +113,20 @@ Planned: STinG in Hatari over the emulated serial port (RS-232 to a pseudo termi
 SLIP or PPP on the PC side, then the same setup on a real ST. Not done yet - the plan and the open
 questions are in [`docs/sting.md`](docs/sting.md).
 
+## The other kits
+
+The same kind of kit - toolchain, emulator, headless `make shot` and an MCP server for AI agents - for other machines:
+
+| Kit | Built on |
+|---|---|
+| [Atari 8-bit (XL/XE) and FujiNet](https://github.com/joergr72idb/development-kit-atari-xl-and-fujinet) | cc65, fujinet-lib, FastBasic, atari800 |
+| [Commodore 64 and FujiNet](https://github.com/joergr72idb/development-kit-c64-and-fujinet) | cc65, fujinet-lib, VICE with FujiNet |
+| [Amstrad CPC and the M4 board](https://github.com/joergr72idb/development-kit-cpc-and-m4) | SDCC, RASM, CPCSyntaxError with M4 |
+| [Apple II and FujiNet](https://github.com/joergr72idb/development-kit-apple2-and-fujinet) | cc65, fujinet-lib, FujiNet Go Apple II |
+| [IBM PC/AT and FujiNet](https://github.com/joergr72idb/development-kit-pc-and-fujinet) | Open Watcom, fujinet-lib, 86Box |
+| [Sinclair QL (FujiNet planned)](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, vasm, sQLux |
+| [ZX Spectrum and the Spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) | z88dk, Fuse |
+
 ## Licence
 
 The kit's own files: MIT (see `LICENSE`). The tools it downloads keep their own licences (GCC and
