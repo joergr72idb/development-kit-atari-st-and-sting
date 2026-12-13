@@ -2,7 +2,7 @@
 # Builds the toolchain into opt/ (sources in src/, logs in build/logs/). Linux (Debian/Ubuntu x86_64).
 #   tools/setup-linux.sh                 build everything that is missing
 #   tools/setup-linux.sh gcc emutos ...  (re)build only the named parts:
-#                                        binutils sysroot gcc libcmini emutos
+#                                        binutils sysroot gcc libcmini emutos sting
 # The cross compiler is built from source (FreeMiNT's mintelf branches); the target libraries
 # (mintlib, fdlibm, gemlib = 68000 code for the ST, never run on this computer) are Thorsten Otto's
 # -dev packages. Hatari comes from apt.
@@ -21,6 +21,10 @@ FDLIBM=fdlibm-20240425-mintelf-dev.tar.xz
 GEMLIB=gemlib-0.44.0-mintelf-20240425-dev.tar.xz
 LIBCMINI_REV=d4f4e0e             # master 2026-11-17: the tag v0.54 fails with GCC 13 (isblank)
 EMUTOS_VER=1.4
+# STinG 1.26 (freeware, Peter Rottengatter / Ronald Andersson; TCP.STX 01.41 Christian Zietz), as
+# TheHulk's repository has it unpacked - pinned commit + checksums. The serial port driver is the
+# kit's own sting/slip.c (SERIAL.STX needs Bconmap, which TOS 1 and EmuTOS 192k do not have).
+STING_HULK=https://raw.githubusercontent.com/RetroLoft/thehulk/32cc015fad64dffc8f01f8ed1349b60d56ba66db/atari/stingins/sting
 
 mkdir -p "$SRC" "$OPT" "$LOG" "$DL"
 
@@ -41,7 +45,7 @@ clone() {  # clone <github repo> <dir> <branch or tag>: shallow, the repositorie
 }
 
 prereqs() {
-    apt_need build-essential git curl bison flex texinfo unzip hatari
+    apt_need build-essential git curl bison flex texinfo unzip hatari libslirp-dev pkg-config
 }
 
 build_binutils() {
@@ -102,18 +106,39 @@ build_emutos() {    # free TOS (GPL): the ST's operating system in Hatari, no At
     ls "$OPT/emutos/etos192uk.img"
 }
 
+build_sting() {     # STinG's binaries for drive C (make stingdisk); 68000 code, never run on this computer
+    step sting sting
+    mkdir -p "$DL/sting" "$OPT/sting"
+    for f in STING.PRG TCP.STX UDP.STX RESOLVE.STX PING.PRG PING.RSC; do
+        fetch "$STING_HULK/$f" "sting/$f"
+    done
+    (cd "$DL/sting" && sha256sum -c >"$LOG/sting.log" 2>&1 <<'SUMS'
+6c6f5843798adc20d0fb7216eb3d5f6a0609cd2e0d4b2673460fe476a13142c8  STING.PRG
+1a33fb5a88601134902636bf19cf6fd64a80d7c96bdef98963f31cef6eb93f90  TCP.STX
+b862158b76b3558e71399bb235adba3e6f32c737f279bf2586b7ac2ebf66b613  UDP.STX
+5df20be52cd9cdb81113138ef8582bdee445474905b76b611ef165bcabfbeba2  RESOLVE.STX
+3b760536b09eca3dca39557e28ffdb19e797a9246956f6774b9f7077858d561c  PING.PRG
+cf1093dab441717f5c6b35bbf4dac03b22ed44a5c052d89a218b977da08e9c59  PING.RSC
+SUMS
+    ) || { cat "$LOG/sting.log"; echo "STinG files: checksum mismatch"; exit 1; }
+    rm -f "$DL/sting/SERIAL.STX"
+    cp "$DL/sting/"* "$OPT/sting/"
+    ls "$OPT/sting"
+}
+
 need() {  # need <part> <file that shows it is built>: always when named, else only when missing
     [ -n "$NAMED" ] || [ ! -e "$2" ]
 }
 NAMED="$*"
 [ -n "$NAMED" ] || prereqs
-for p in ${NAMED:-binutils sysroot gcc libcmini emutos}; do
+for p in ${NAMED:-binutils sysroot gcc libcmini emutos sting}; do
     case "$p" in
         binutils) if need binutils "$X/bin/$TARGET-as"; then build_binutils; fi ;;
         sysroot)  if need sysroot "$SYSROOT/usr/lib/libc.a"; then build_sysroot; fi ;;
         gcc)      if need gcc "$X/bin/$TARGET-gcc"; then build_gcc; fi ;;
         libcmini) if need libcmini "$OPT/libcmini"; then build_libcmini; fi ;;
         emutos)   if need emutos "$OPT/emutos/etos192uk.img"; then build_emutos; fi ;;
+        sting)    if need sting "$OPT/sting/STING.PRG"; then build_sting; fi ;;
         *) echo "unknown part: $p"; exit 1 ;;
     esac
 done

@@ -21,7 +21,7 @@ Nothing from Atari's ROMs is needed or included. Everything is downloaded or bui
 ## Setup (Linux)
 
 ```sh
-sudo apt install build-essential git curl bison flex texinfo unzip hatari
+sudo apt install build-essential git curl bison flex texinfo unzip hatari libslirp-dev pkg-config
 tools/setup-linux.sh          # about 30-60 minutes: GCC is built from source
 make ver
 ```
@@ -109,9 +109,46 @@ screenshots work only while the ST runs (Hatari reads its FIFO between frames).
 
 ## STinG
 
-Planned: STinG in Hatari over the emulated serial port (RS-232 to a pseudo terminal on the PC), with
-SLIP or PPP on the PC side, then the same setup on a real ST. Not done yet - the plan and the open
-questions are in [`docs/sting.md`](docs/sting.md).
+STinG 1.26, the TCP/IP stack for TOS, runs in Hatari: it talks SLIP over the ST's serial port to the
+kit's **SLIP bridge** on the PC, which passes the ST's packets to libslirp (the user-mode network
+stack QEMU uses). No root, no network interface on the PC.
+
+```sh
+tools/setup-linux.sh sting    # once: downloads STinG 1.26 (pinned, checksums) into opt/sting
+make sting-test               # headless: STinG boots, STNGTEST.TOS does DNS + TCP -> build/sting-test.png
+make sting-run                # the same in a window: run C:\STNGTEST.TOS or your own STinG program
+make sting-run FWD=tcp:2323:23   # also: 127.0.0.1:2323 on the PC reaches port 23 on the ST
+make slip-test                # checks only the bridge, without Hatari
+```
+
+![STNGTEST.TOS in Hatari: DNS and a TCP exchange with the PC](docs/sting-test.png)
+
+**What is on drive C** (`make stingdisk` -> `build/stingdisk/`):
+
+| File | What |
+|---|---|
+| `AUTO\STING.PRG`, `AUTO\STING.INF` | STinG 1.26 kernel, path to its folder |
+| `STING\TCP.STX`, `UDP.STX`, `RESOLVE.STX` | STinG's protocol modules (TCP.STX 01.41 by Christian Zietz) |
+| `STING\SLIP.STX` | **the kit's own serial driver** (`sting/slip.c`) |
+| `STING\DEFAULT.CFG`, `ROUTE.TAB` | settings (`sting/`; written with CR LF - STinG 1.26 misreads LF-only files) |
+| `STNGTEST.TOS` | the test program and smallest STinG client example (`sting/stngtest.c`) |
+| `PING.PRG` | STinG's GEM ping |
+
+**The ST's network:** ST **10.0.2.15**, gateway **10.0.2.2** (= the PC; 10.0.2.2 also reaches the PC's
+own 127.0.0.1), DNS **10.0.2.3**. Connections to the LAN and the internet go out through the PC.
+`SLIP_IP`, `SLIP_MTU`, `SLIP_BAUD` in `DEFAULT.CFG` change the ST's side.
+
+**Why our own SLIP.STX:** STinG's `SERIAL.STX` needs the XBIOS call `Bconmap` (TOS 2+, or HSModem on
+TOS 1), which EmuTOS's 192 KB image doesn't have, and its last binary (01.15) crashes on the 256 KB image.
+`SLIP.STX` uses only what every TOS has (the BIOS character vectors of the serial port, `Rsconf`),
+reads its settings from `DEFAULT.CFG` and switches the port on by itself - no control panel needed.
+So the same disk should also work on a real ST with TOS 1.x: copy `build/stingdisk` to its drive C
+and run `build/slipbridge --tty /dev/ttyUSB0 --baud 19200` on the PC (not tested on hardware yet).
+
+**Your own STinG program:** `sting/stingapi.h` (the client API, written for the kit from STinG's
+`TRANSPRT.H` layout) + `sting/stinglib.c`, built with `-mshort -ffixed-d2 -ffixed-a2` and no C library
+like `STNGTEST.TOS` in the Makefile: STinG is Pure C code (16-bit `int`, may change d2/a2).
+Plan and background: [`docs/sting.md`](docs/sting.md).
 
 ## The other kits
 
@@ -129,5 +166,9 @@ The same kind of kit - toolchain, emulator, headless `make shot` and an MCP serv
 
 ## Licence
 
-The kit's own files: MIT (see `LICENSE`). The tools it downloads keep their own licences (GCC and
-binutils GPL, EmuTOS GPL, mintlib/gemlib/libcmini see their sources).
+The kit's own files: MIT (see `LICENSE`), except `sting/slip.c` (GPL-2.0 or later, it follows TheHulk's
+`CART_NET.STX`). The tools it downloads keep their own licences (GCC and binutils GPL, EmuTOS GPL,
+mintlib/gemlib/libcmini see their sources). **STinG** is freeware by Peter Rottengatter and Ronald
+Andersson ("released as FREEWARE for use and distribution, but not as Public Domain"), TCP.STX 01.41 by
+Christian Zietz: it is not part of this repository - `tools/setup-linux.sh sting` downloads it from
+[TheHulk's repository](https://github.com/RetroLoft/thehulk) (source: [th-otto/STinG](https://github.com/th-otto/STinG)).

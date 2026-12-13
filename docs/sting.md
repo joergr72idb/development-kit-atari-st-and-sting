@@ -1,4 +1,4 @@
-# STinG in the kit - plan (step 2, not started)
+# STinG in the kit (steps 1-3 done: STinG 1.26 runs in Hatari, 2026-12-14)
 
 STinG is the TCP/IP stack for TOS. Its usual link is a serial line: SLIP or PPP over the ST's
 RS-232 port (MFP) to a computer or modem that routes into the network.
@@ -17,25 +17,34 @@ The partner on the PC side, two ways:
 
 1. **slattach / pppd** - the classic way. Needs root (a network interface `sl0`/`ppp0` and routing),
    so it would be a step the user does by hand, like the firewall.
-2. **A small bridge without root (preferred):** a program that reads SLIP frames from the pty and
+2. **A small bridge without root (chosen, done: `tools/slipbridge.c`, `make slip-test`):** a program that reads SLIP frames from the pty and
    passes the IP packets to **libslirp** (the user-space network stack QEMU uses: NAT, DHCP-free
    fixed addresses, DNS forwarding). No network interface, no root, works the same on macOS.
-   libslirp0 is installed here (4.9.1); the headers (libslirp-dev) can be fetched without root
-   (`apt download` + extract) or built from source.
+   Needs libslirp-dev (4.9.1 here; macOS: `brew install libslirp`).
 
 With libslirp the ST would get the usual "user mode" addresses: ST 10.0.2.15, gateway 10.0.2.2,
 DNS 10.0.2.3 - and reach the LAN and the internet through the PC, like a QEMU guest.
 
-## Open questions (for STinG's author)
+## Decisions made (STinG's original author no longer maintains it)
 
-- Which STinG version and which modules should the kit use (e.g. SERIAL.STX, TCP.STX, UDP.STX,
-  RESOLVE.STX)? Where is the reference download?
-- May STinG be put on the kit's test disk, or should the setup script download it?
-- SLIP or PPP - which works best with STinG over the MFP port, and at which speed (19200 / 38400 with
-  a hardware handshake)? Is there a known-good DEFAULT.CFG / ROUTE.TAB for a SLIP link?
-- Is there a test tool or a small client (e.g. a ping or a telnet) to check the link first?
-- Programming: the STinG client API (the TPL "transport layer" calls via the cookie `STiK`) - is
-  there a current header (TRANSPRT.H) we may include?
+- **STinG 1.26** (kernel 01.26, UDP 01.46, RESOLVE 01.08) with **TCP.STX 01.41** by Christian Zietz,
+  taken unpacked from TheHulk's repository at a pinned commit, checked by SHA-256 (`tools/setup-linux.sh
+  sting`). Freeware ("for use and distribution, but not as Public Domain"): downloaded, not in git.
+- **Not SERIAL.STX:** it needs `Bconmap` (TOS 2+, or HSModem on TOS 1). EmuTOS 192k returns 44 (= not
+  supported) and the driver installs no port; on EmuTOS 256k (STE) the last binary 01.15 crashes with an
+  address error while setting up its ports. 01.21 (the 1.26 release) exists only as Pure C source.
+- **The kit's own SLIP.STX** (`sting/slip.c`, gcc, `-mshort`): SLIP over BIOS device 1 through the
+  vectors xconstat/xconin/xcostat/xconout (0x51E-0x59E). STinG polls drivers from its 200 Hz timer
+  thread (supervisor, interrupt level of the interrupted code < 4): no BIOS traps there, and sending
+  never waits - a datagram that does not fit into the serial send buffer continues at the next poll.
+  At load it reads SLIP_IP / SLIP_MTU / SLIP_BAUD from DEFAULT.CFG, calls Rsconf and `on_port`: no
+  STNGPORT.CPX / XControl needed (EmuTOS has none). Port name "Modem 1" (as in standard ROUTE.TABs).
+- **SLIP**, 19200 baud, no handshake. PPP would need PPP in the bridge and the driver.
+- **DEFAULT.CFG / ROUTE.TAB** in `sting/`, written with CR LF by `make stingdisk` (STinG 1.26 skips the
+  line after every setting in LF-only files - TheHulk's finding). One default route: Modem 1, 0.0.0.0.
+- **Client programs**: `sting/stingapi.h` (our own, from TRANSPRT.H's layout), no C library,
+  `-mshort` (STinG passes 16-bit ints) and `-ffixed-d2 -ffixed-a2` (Pure C functions may change d2/a2,
+  gcc assumes they are kept). STinG's cdecl functions return pointers in d0, where gcc reads them.
 
 ## Other ways onto the network: TheHulk
 
@@ -48,8 +57,14 @@ serial line (Hatari, real ST) and over TheHulk alike - only the driver under STi
 
 ## Steps
 
-1. Hatari: RS-232 to a pty, check bytes both ways with a terminal program on the ST.
-2. The SLIP bridge with libslirp (small C program, `tools/`), test with a Linux SLIP client first.
-3. STinG in Hatari: ping 10.0.2.2, then a TCP connection to a server on the PC.
-4. A sample program for the kit (TCP client in C with the STinG API).
-5. Real ST: the same STinG setup over a USB-serial cable to the PC running the bridge.
+1. Hatari's serial port over a pty: works (also used by the Quest of the Four ST client, with its own
+   protocol and `tools/st_bridge.py` in that repo - not STinG, it stays as it is).
+2. The SLIP bridge with libslirp: done, `make slip-test` (ping, UDP, TCP both ways, DNS).
+3. **STinG in Hatari: done** (2026-12-14). `make sting-test`: EmuTOS 192k boots STinG 1.26 + SLIP.STX,
+   STNGTEST.TOS resolves example.org through 10.0.2.3 and exchanges a line with `tools/sting_echo.py`
+   over TCP. PASS in three runs in a row.
+4. A sample program: STNGTEST.TOS is the first one (DNS + TCP client). Next: something useful, e.g. a
+   small telnet or HTTP client, and UDP.
+5. Real ST: the same drive C over a USB-serial cable (`slipbridge --tty`). Not tested yet. On a real ST
+   at 19200 baud, check that no bytes are lost (the ST's 256-byte serial receive buffer, polled every
+   few milliseconds by STinG).

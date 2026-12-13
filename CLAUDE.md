@@ -18,7 +18,20 @@ Toolchain only - real programs live in their own project folders and point to th
 - EmuTOS 1.4, 192 KB UK image (`etos192uk.img`) - free, no Atari ROM in the kit.
 - HELLO.TOS: mintlib 109 KB, `LIBC=cmini` 13 KB; both checked in Hatari 2026-12-07 (text, then
   KEYS=57 back to the desktop). libcmini is pinned to master d4f4e0e: v0.54 fails with GCC 13.
-- STinG: docs/sting.md (plan: Hatari RS-232 <-> pty <-> SLIP bridge with libslirp, no root).
+- STinG: docs/sting.md. The SLIP bridge `tools/slipbridge.c` (libslirp, no root; `make slip`, `make net`,
+  `make slip-test` = tools/slip_test.py plays the ST with hand-made packets, all PASS 2026-12-14).
+  libslirp lessons: frames to the guest are padded to 60 bytes - cut to the IP total length before SLIP;
+  give BOTH register_poll_fd and register_poll_socket callbacks (config version < 6 calls the old one,
+  a NULL one crashed slirp_add_hostfwd). The Quest ST client's own serial protocol (quest repo
+  tools/st_bridge.py) is separate and stays.
+- STinG in Hatari WORKS (2026-12-14): `tools/setup-linux.sh sting` (1.26 set from TheHulk's repo, pinned +
+  SHA-256), `make stingdisk` / `sting-test` (PASS) / `sting-run`. Serial driver = the kit's sting/slip.c
+  (SLIP.STX, GPL-2.0+ because it follows TheHulk's CART_NET.STX; rest of the kit MIT). STinG's SERIAL.STX
+  does not work here: needs Bconmap (EmuTOS 192k: Bconmap(0) = 44 = unsupported), 01.15 crashes on 256k.
+  STinG code is Pure C: build clients/modules with `-mshort -ffixed-d2 -ffixed-a2 -nostdlib`, start file
+  sting/init.S (programs) or stxinit.S (modules, basepage at 4(sp), Ptermres). Drivers run in STinG's 200 Hz
+  thread: no BIOS traps, call the xcon* vectors (0x51E..), never wait. DEFAULT.CFG needs CR LF.
+  STNGTEST waits 30 s then quits: screenshot at ~20 s. The 40-column screen does not wrap: ESC v.
 - Never put `rm -rf` lines into heredocs in a shell command: the safety check refuses the whole
   command. Write such files with the editor.
 - **MCP (2026-12-09):** tools/st_mcp.py (stdio, stdlib only, `.mcp.json` name `atari-st`) talks to

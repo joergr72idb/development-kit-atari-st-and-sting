@@ -1,0 +1,5 @@
+#
+#  ROUTE.TAB for the kit: everything goes out through the serial port (SLIP:
+#  the bridge at the other end is the gateway). Fields are separated by TABs.
+#
+0.0.0.0		0.0.0.0		Modem 1		0.0.0.0

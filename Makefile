@@ -6,6 +6,12 @@
 #   make LIBC=cmini               the same with libcmini: ~10 KB programs instead of ~100 KB
 #   make mcp [PRG=..] [MCP_HIDDEN=1]   Hatari for an AI agent (tools/st_mcp.py, .mcp.json): keys,
 #                                 screen, memory, breakpoints; MCP_HIDDEN=1: no window
+#   make slip                     the SLIP bridge for STinG -> build/slipbridge (needs libslirp-dev)
+#   make slip-test                checks the bridge without Hatari: ping, UDP, TCP both ways, DNS
+#   make net                      the bridge for Hatari: link build/st-serial (see docs/sting.md)
+#   make stingdisk                drive C with STinG + the kit's SLIP.STX -> build/stingdisk
+#   make sting-run                bridge + Hatari in a window, booting STinG (needs tools/setup-linux.sh sting)
+#   make sting-test               headless: STNGTEST.TOS (DNS + TCP to tools/sting_echo.py) -> build/sting-test.png
 #   make ver                      compiler and emulator versions
 # A program of your own: see README ("Your own program").
 
@@ -35,7 +41,7 @@ ifneq ($(shell cat build/libc.txt 2>/dev/null),$(LIBC_ID))
 $(shell mkdir -p build && echo "$(LIBC_ID)" > build/libc.txt && rm -f build/*.TOS)
 endif
 
-.PHONY: all run shot mcp ver clean
+.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test
 
 all: $(SAMPLES)
 	@mkdir -p stdisk && cp $(SAMPLES) stdisk/
@@ -57,8 +63,71 @@ MCP_HIDDEN ?=
 mcp: all
 	python3 tools/st_ctl.py $(if $(MCP_HIDDEN),--hidden) $(if $(filter -,$(PRG)),,$(PRG))
 
+# STinG's network: SLIP over the ST's serial port <-> libslirp (no root). FWD e.g. tcp:2323:23
+FWD ?=
+build/slipbridge: tools/slipbridge.c
+	@mkdir -p build
+	cc -O2 -Wall -Wextra -o $@ $< $$(pkg-config --cflags --libs slirp)
+
+slip: build/slipbridge
+
+slip-test: build/slipbridge
+	python3 tools/slip_test.py
+
+net: build/slipbridge
+	build/slipbridge --pty build/st-serial $(foreach f,$(FWD),--fwd $(f)) -v
+
+# STinG client programs: 16-bit int like STinG (Pure C), no C library; d2/a2 kept free because
+# Pure C functions may change them (sting/stingapi.h)
+SCFLAGS := -m68000 -mshort -O2 -Wall -fomit-frame-pointer -fno-builtin -ffixed-d2 -ffixed-a2
+SLIB    := build/sting/init.o build/sting/stinglib.o
+build/sting/init.o: sting/init.S
+	@mkdir -p build/sting
+	$(CC) $(SCFLAGS) -c -o $@ $<
+build/sting/%.o: sting/%.c sting/stingapi.h sting/stinglib.h
+	@mkdir -p build/sting
+	$(CC) $(SCFLAGS) -c -o $@ $<
+build/sting/stxinit.o: sting/stxinit.S
+	@mkdir -p build/sting
+	$(CC) $(SCFLAGS) -c -o $@ $<
+build/SLIP.STX: build/sting/stxinit.o build/sting/slip.o
+	$(CC) -mshort -nostdlib -o $@ $^ -lgcc -s
+build/STNGTEST.TOS: $(SLIB) build/sting/stngtest.o
+	$(CC) -mshort -nostdlib -o $@ $^ -lgcc -s
+
+# drive C for STinG: AUTO/STING.PRG loads the modules in STING\ - the kit's SLIP.STX drives the
+# serial port and switches it on (settings in DEFAULT.CFG). Config files get CR LF.
+SD := build/stingdisk
+stingdisk: build/SLIP.STX build/STNGTEST.TOS sting/DEFAULT.CFG sting/ROUTE.TAB
+	@[ -f opt/sting/STING.PRG ] || { echo "STinG is missing: tools/setup-linux.sh sting"; exit 1; }
+	@rm -rf $(SD)
+	@mkdir -p $(SD)/AUTO $(SD)/STING
+	cp opt/sting/STING.PRG $(SD)/AUTO/
+	printf 'C:\\STING\\\r\n' > $(SD)/AUTO/STING.INF
+	cp opt/sting/TCP.STX opt/sting/UDP.STX opt/sting/RESOLVE.STX build/SLIP.STX $(SD)/STING/
+	sed 's/$$/\r/' sting/DEFAULT.CFG > $(SD)/STING/DEFAULT.CFG
+	sed 's/$$/\r/' sting/ROUTE.TAB > $(SD)/STING/ROUTE.TAB
+	cp build/STNGTEST.TOS opt/sting/PING.PRG opt/sting/PING.RSC $(SD)/
+
+ST_LINE := --rs232-in $(K)/build/st-serial --rs232-out $(K)/build/st-serial
+sting-run: stingdisk build/slipbridge
+	@build/slipbridge --pty build/st-serial $(foreach f,$(FWD),--fwd $(f)) > build/slipbridge.log 2>&1 & \
+	 bridge=$$!; sleep 0.5; \
+	 STDISK=$(K)/$(SD) HATARI_EXTRA="$(ST_LINE)" $(MAKE) --no-print-directory run PRG=$(or $(filter-out HELLO.TOS,$(PRG)),-); \
+	 kill $$bridge
+
+sting-test: stingdisk build/slipbridge
+	@build/slipbridge --pty build/st-serial -v > build/slipbridge.log 2>&1 & bridge=$$!; \
+	 python3 tools/sting_echo.py --once > build/sting-echo.log 2>&1 & echo=$$!; sleep 0.5; \
+	 STDISK=$(K)/$(SD) HATARI_EXTRA="$(ST_LINE)" tools/stshot.sh STNGTEST.TOS 20 $(K)/build/sting-test.png; \
+	 kill $$bridge 2>/dev/null; sleep 0.5; \
+	 if kill -0 $$echo 2>/dev/null; then kill $$echo; echo "sting-test: FAIL (the PC got nothing)"; \
+	 elif wait $$echo; then echo "sting-test: PASS"; else echo "sting-test: FAIL"; fi; \
+	 cat build/sting-echo.log; grep -c '' build/slipbridge.log | sed 's/^/bridge log lines: /'
+
 ver:
 	@$(CC) --version | head -1; hatari --version 2>/dev/null | head -1; ls opt/emutos/*uk.img
 
 clean:
-	rm -f build/*.TOS build/*.sym build/shot.png
+	rm -f build/*.TOS build/*.PRG build/*.sym build/shot.png build/slipbridge
+	rm -rf build/sting build/stingdisk
