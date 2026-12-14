@@ -37,6 +37,9 @@ DNS 10.0.2.3 - and reach the LAN and the internet through the PC, like a QEMU gu
   vectors xconstat/xconin/xcostat/xconout (0x51E-0x59E). STinG polls drivers from its 200 Hz timer
   thread (supervisor, interrupt level of the interrupted code < 4): no BIOS traps there, and sending
   never waits - a datagram that does not fit into the serial send buffer continues at the next poll.
+  It replaces TOS's 256-byte serial buffers with 8 KB in / 2 KB out (Iorec, interrupts off): with
+  256 bytes, full-size datagrams (the Quest server's map, 5 x 1480 bytes) were lost whenever an
+  application kept STinG busy inside its API and the 200 Hz thread skipped polls.
   At load it reads SLIP_IP / SLIP_MTU / SLIP_BAUD from DEFAULT.CFG, calls Rsconf and `on_port`: no
   STNGPORT.CPX / XControl needed (EmuTOS has none). Port name "Modem 1" (as in standard ROUTE.TABs).
 - **SLIP**, 19200 baud, no handshake. PPP would need PPP in the bridge and the driver.
@@ -63,7 +66,8 @@ serial line (Hatari, real ST) and over TheHulk alike - only the driver under STi
 3. **STinG in Hatari: done** (2026-12-14). `make sting-test`: EmuTOS 192k boots STinG 1.26 + SLIP.STX,
    STNGTEST.TOS resolves example.org through 10.0.2.3 and exchanges a line with `tools/sting_echo.py`
    over TCP. PASS in three runs in a row.
-4. A sample program: STNGTEST.TOS is the first one (DNS + TCP client). Next: something useful, e.g. a
+4. A sample program: STNGTEST.TOS is the first one (DNS + TCP client). The Quest of the Four ST
+   client also runs over STinG (`make NET=sting` in that repo, 2026-12-14). Next: something useful, e.g. a
    small telnet or HTTP client, and UDP.
 5. Real ST: the same drive C over a USB-serial cable (`slipbridge --tty`). Not tested yet. On a real ST
    at 19200 baud, check that no bytes are lost (the ST's 256-byte serial receive buffer, polled every

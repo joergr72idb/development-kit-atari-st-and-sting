@@ -61,6 +61,9 @@ static PORT my_port = {
     1500, MAXPKT - 48, 0L, NULL, 0L, NULL, 0, &my_driver, NULL
 };
 
+static char ser_in[8192], ser_out[2048];   /* bigger serial buffers than TOS's 256 bytes */
+static _IOREC *iorec;
+
 static uint8 rxbuf[MAXPKT];
 static int16 rxlen, rxesc, rxover;
 static uint8 txbuf[2 * MAXPKT + 2];     /* one SLIP-encoded datagram */
@@ -342,6 +345,27 @@ static void quit(const char *s)
     Pterm(-1);
 }
 
+/* the serial port's input and output buffers -> ser_in / ser_out (in supervisor mode, interrupts
+   off while the pointers change). A full SLIP datagram at 19200 baud takes ~0.8 s; with 256 bytes
+   a few missed STinG polls (an application busy inside STinG's API) already lose bytes. */
+static long set_buffers(void)
+{
+    int16 sr;
+    __asm__ volatile ("move.w %%sr,%0\n\tori.w #0x0700,%%sr" : "=d" (sr));
+    iorec[0].ibuf = ser_in;
+    iorec[0].ibufsiz = sizeof ser_in;
+    iorec[0].ibufhd = iorec[0].ibuftl = 0;
+    iorec[0].ibuflow = sizeof ser_in / 4;
+    iorec[0].ibufhi = sizeof ser_in / 4 * 3;
+    iorec[1].ibuf = ser_out;
+    iorec[1].ibufsiz = sizeof ser_out;
+    iorec[1].ibufhd = iorec[1].ibuftl = 0;
+    iorec[1].ibuflow = sizeof ser_out / 4;
+    iorec[1].ibufhi = sizeof ser_out / 4 * 3;
+    __asm__ volatile ("move.w %0,%%sr" : : "d" (sr));
+    return 0;
+}
+
 static int baud_code(long baud)          /* Rsconf speed numbers */
 {
     static const long rates[] = {19200, 9600, 4800, 3600, 2400, 2000, 1800, 1200,
@@ -380,6 +404,8 @@ void slip_main(BASEPAGE *bp)
     if ((v = var("SLIP_BAUD")) != NULL)
         baud = num(v);
     Rsconf(baud_code(baud), 0, -1, -1, -1, -1);     /* no handshake */
+    iorec = (_IOREC *)Iorec(0);                      /* RS-232: input, then output record */
+    Supexec(set_buffers);
 
     stx->query_chains((void **)&ports, (void **)&drv, NULL);
     while (ports->next)
