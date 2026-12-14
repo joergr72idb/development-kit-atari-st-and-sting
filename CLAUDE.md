@@ -51,3 +51,11 @@ Toolchain only - real programs live in their own project folders and point to th
   nothing - st_mcp.py sends their UK scan codes (+ keydown/keyup 42 for Shift).
 - Breakpoint conditions: memory reads `(a0).w`, `($44c).b`, no arithmetic inside; a quoted
   "expression" is evaluated once when set.
+
+## Reference library (local, never in git)
+
+- Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference
+  library first: `cd ../reference && _tools/find.sh PATTERN atari-st` (16 Atari ST books). Name the source with book
+  and PDF page (e.g. "Programmierlexikon für den Atari ST p.90"). The text is OCR: check hex values
+  and tables on the PDF page itself. If the library is missing (another computer) or has nothing,
+  say so instead of guessing.

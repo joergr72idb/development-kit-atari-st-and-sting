@@ -164,6 +164,20 @@ The same kind of kit - toolchain, emulator, headless `make shot` and an MCP serv
 | [Sinclair QL (FujiNet planned)](https://github.com/joergr72idb/development-kit-ql-and-fujinet) | C68, vasm, sQLux |
 | [ZX Spectrum and the Spectranet](https://github.com/joergr72idb/development-kit-zx-spectrum-and-spectranet) | z88dk, Fuse |
 
+## Build your own reference library
+
+The manuals of the time - programmer's references, technical guides, ROM listings, the
+datasheets of the chips - are the best source for registers, addresses, timings and ROM or
+operating system calls: better than memory, and much better than an AI's guess. This repository
+cannot ship them, because most are still under copyright. **Everyone has to build their own
+library.** Many Atari ST books and manuals are scanned on the Internet Archive
+([archive.org](https://archive.org)); check the rights for each one before you download it.
+
+Keep the PDFs next to the repositories, outside git, for example `../reference/<machine>/`, with a
+text version of each (OCR, e.g. `ocrmypdf` and `pdftotext`) so that `grep` finds a register in
+seconds. This repository's `CLAUDE.md` tells an AI agent to search that folder before it states a
+hardware fact, and to name book and page; without the folder it says so instead of guessing.
+
 ## Licence
 
 The kit's own files: MIT (see `LICENSE`), except `sting/slip.c` (GPL-2.0 or later, it follows TheHulk's
