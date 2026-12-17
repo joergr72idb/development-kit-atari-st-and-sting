@@ -3,6 +3,9 @@
 #   make                          the samples -> build/*.TOS, copied to stdisk/ (= drive C in Hatari)
 #   make run [PRG=HELLO.TOS]      Hatari in a window; PRG starts by itself after boot (- = desktop)
 #   make shot [PRG=..] [SECONDS=8] [KEYS='57']   headless: screenshot after SECONDS -> build/shot.png
+#   PROGRAM=path/GAME.TOS         a program of your own (.TOS or .PRG, 8.3 name) for run, shot and mcp:
+#                                 copied onto drive C (stdisk/, name in capitals) and started as PRG -
+#                                 the name every kit understands
 #   make LIBC=cmini               the same with libcmini: ~10 KB programs instead of ~100 KB
 #   make mcp [PRG=..] [MCP_HIDDEN=1]   Hatari for an AI agent (tools/st_mcp.py, .mcp.json): keys,
 #                                 screen, memory, breakpoints; MCP_HIDDEN=1: no window
@@ -21,6 +24,14 @@ CC      := $(X)/m68k-atari-mintelf-gcc
 STRIP   := $(X)/m68k-atari-mintelf-strip
 CFLAGS  ?= -O2 -Wall -m68000
 PRG     ?= HELLO.TOS
+# PROGRAM=file: see above (PRG= still works and wins)
+PROGRAM ?=
+PROG_FILE := $(shell printf '%s' '$(notdir $(PROGRAM))' | tr a-z A-Z)
+ifneq ($(PROGRAM),)
+ifeq ($(origin PRG),file)
+PRG     := $(PROG_FILE)
+endif
+endif
 SECONDS ?= 8
 KEYS    ?=
 LIBC    ?= mintlib
@@ -41,7 +52,7 @@ ifneq ($(shell cat build/libc.txt 2>/dev/null),$(LIBC_ID))
 $(shell mkdir -p build && echo "$(LIBC_ID)" > build/libc.txt && rm -f build/*.TOS)
 endif
 
-.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test
+.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program
 
 all: $(SAMPLES)
 	@mkdir -p stdisk && cp $(SAMPLES) stdisk/
@@ -52,15 +63,24 @@ build/HELLO.TOS: samples/hello.c
 	gst2ascii $@ > $(@:.TOS=.sym) 2>/dev/null   # the names for Hatari's debugger (make mcp)
 	$(STRIP) $@
 
-run: all
+# PROGRAM=file onto drive C (nothing to do without PROGRAM)
+program: all
+ifneq ($(PROGRAM),)
+	@test -f '$(PROGRAM)' || { echo "PROGRAM=$(PROGRAM): no such file"; exit 1; }
+	@case '$(suffix $(PROG_FILE))' in .TOS|.PRG) ;; *) echo "PROGRAM=$(PROGRAM): only .TOS or .PRG files"; exit 1;; esac
+	@test $$(printf '%s' '$(basename $(PROG_FILE))' | wc -c) -le 8 || { echo "PROGRAM=$(PROGRAM): GEMDOS names have at most 8 characters"; exit 1; }
+	cp '$(PROGRAM)' stdisk/$(PROG_FILE)
+endif
+
+run: all program
 	@mkdir -p build/hatari/home
 	$(HATARI_ENV) hatari $$(tools/hatari-opts.sh) $(if $(filter -,$(PRG)),,--auto 'C:\$(PRG)')
 
-shot: all
+shot: all program
 	tools/stshot.sh $(PRG) $(SECONDS) $(K)/build/shot.png "$(KEYS)"
 
 MCP_HIDDEN ?=
-mcp: all
+mcp: all program
 	python3 tools/st_ctl.py $(if $(MCP_HIDDEN),--hidden) $(if $(filter -,$(PRG)),,$(PRG))
 
 # STinG's network: SLIP over the ST's serial port <-> libslirp (no root). FWD e.g. tcp:2323:23

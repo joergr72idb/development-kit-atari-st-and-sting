@@ -39,7 +39,12 @@ make shot                     # no window: screenshot after 8 s -> build/shot.pn
 make shot PRG=HELLO.TOS SECONDS=12 KEYS='57'   # 57 = space: ends HELLO
 make LIBC=cmini               # with libcmini: HELLO.TOS 13 KB instead of 109 KB
 make mcp                      # Hatari for an AI agent (see "Debugging with an AI agent")
+make shot PROGRAM=/path/to/game.tos   # your own program: copied onto drive C, started as PRG
 ```
+
+`PROGRAM=file` names the program for `run`, `shot` and `mcp` the same way in every kit, for scripts
+and tools that drive several kits; here a `.TOS` or `.PRG` file (8.3 name) is copied into `stdisk/` with its name in capitals and
+started as `PRG` (if `PRG=` is given too, it wins). Use an absolute path when the program is not in the kit folder (`make -C` changes into the kit first).
 
 `stdisk/` is drive **C:** in Hatari (GEMDOS hard disk emulation): put programs and data there.
 The emulated machine is a plain 1 MB colour Atari ST in low resolution
