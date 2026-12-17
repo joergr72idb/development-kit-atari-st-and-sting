@@ -244,7 +244,13 @@ static void run_timers(void)
         }
 }
 
+/* libslirp 4.9 brought slirp_os_socket and register_poll_socket; 4.8 (Debian 13) has only ints and
+   register_poll_fd */
+#if !SLIRP_CHECK_VERSION(4, 9, 0)
+typedef int slirp_os_socket;
+#else
 static void no_poll_socket(slirp_os_socket s, void *opaque) { (void)s; (void)opaque; }
+#endif
 static void no_poll_fd(int fd, void *opaque) { (void)fd; (void)opaque; }
 static void notify(void *opaque) { (void)opaque; }
 
@@ -413,8 +419,10 @@ int main(int argc, char **argv)
         .timer_free = timer_free,
         .timer_mod = timer_mod,
         .notify = notify,
+#if SLIRP_CHECK_VERSION(4, 9, 0)
         .register_poll_socket = no_poll_socket,
         .unregister_poll_socket = no_poll_socket,
+#endif
         .register_poll_fd = no_poll_fd,
         .unregister_poll_fd = no_poll_fd,
     };
@@ -446,7 +454,11 @@ int main(int argc, char **argv)
         uint32_t timeout = 1000;
         npfds = 0;
         pfds[npfds++] = (struct pollfd){line_fd, POLLIN, 0};
+#if SLIRP_CHECK_VERSION(4, 9, 0)
         slirp_pollfds_fill_socket(slirp, &timeout, add_poll, NULL);
+#else
+        slirp_pollfds_fill(slirp, &timeout, add_poll, NULL);
+#endif
         int64_t now = clock_get_ns(NULL) / 1000000;
         for (int i = 0; i < MAXTIMERS; i++)
             if (timers[i].used && timers[i].expire_ms >= 0) {
