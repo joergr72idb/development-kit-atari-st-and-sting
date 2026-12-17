@@ -1,12 +1,14 @@
 #!/bin/sh
-# Headless Hatari run: boots EmuTOS with stdisk/ as drive C, starts a program, takes a screenshot.
+# Headless Hatari run: boots EmuTOS with stdisk/ as drive C, starts a program, takes a screenshot
+# and reads the text screen from it (tools/sttext.py: <out>.txt next to <out.png>).
 #   tools/stshot.sh <PRG on drive C or -> <seconds> <out.png> [keys]
 # keys: sent one by one after half of the time - single characters or ST scan codes
 #       (57 = space, 28 = Return, 1 = Esc), e.g. "57" or "y 28". No window, no sound.
 set -e
 K="$(cd "$(dirname "$0")/.." && pwd)"
 PRG="$1"; SECS="${2:-10}"; OUT="${3:-$K/build/shot.png}"; KEYS="${4:-}"
-B="$K/build/hatari"; mkdir -p "$B/home" "$B/shot"; rm -f "$B/fifo" "$B/shot"/*.png
+TXT="${OUT%.png}.txt"
+B="$K/build/hatari"; mkdir -p "$B/home" "$B/shot"; rm -f "$B/fifo" "$B/shot"/*.png "$TXT"
 AUTO=""; [ "$PRG" = "-" ] || AUTO="--auto C:\\$PRG"
 HOME="$B/home" XDG_CONFIG_HOME="$B/home/.config" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     timeout $((SECS + 30)) hatari $("$K/tools/hatari-opts.sh") --screenshot-dir "$B/shot" \
@@ -27,3 +29,4 @@ wait $pid 2>/dev/null || true
 f=$(ls "$B/shot"/*.png 2>/dev/null | head -1)
 [ -n "$f" ] || { echo "no screenshot, see $B/shot.log"; exit 1; }
 mv "$f" "$OUT"; echo "screenshot: $OUT"
+python3 -I "$K/tools/sttext.py" "$OUT" "${TOS:-$K/opt/emutos/etos192uk.img}" "$TXT" && echo "text screen: $TXT"

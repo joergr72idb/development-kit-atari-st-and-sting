@@ -13,7 +13,13 @@ Toolchain only - real programs live in their own project folders and point to th
 - Headless: `SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy`, `--cmd-fifo` for
   `hatari-shortcut screenshot|quit` and `hatari-event keypress <key>` (tools/stshot.sh; <key> = one character or a scan code, 57 space,
   28 Return - names like `space` are refused). Screenshots
-  go to `--screenshot-dir` as grabNNNN.png. EmuTOS boots to the desktop in about 5 s.
+  go to `--screenshot-dir` as grabNNNN.png (palette PNG, 832x552 with borders in low/medium: screen at 96,58;
+  high 640x400 without). EmuTOS boots to the desktop in about 5 s.
+- `build/shot.txt` (2026-12-17): stshot.sh runs tools/sttext.py on the screenshot - cells matched against the
+  TOS image's GEM fonts, found by their headers ("8x8 system font"/"8x16 system font" name at header+4,
+  dat_table/form_width/form_height at +76, ROM base $FC0000 for 192 KB), resolution + origin tried, exact or
+  nearest within 4 pixels, both polarities. Tested: HELLO low + mono, a Setscreen medium test with ESC p inverse.
+  The GEM desktop's menu bar is not on the cell grid and icon labels use the 6x6 font: `#`.
 - `--harddrive stdisk` = GEMDOS drive C, `--auto C:\PRG` starts a program after boot.
 - EmuTOS 1.4, 192 KB UK image (`etos192uk.img`) - free, no Atari ROM in the kit.
 - HELLO.TOS: mintlib 109 KB, `LIBC=cmini` 13 KB; both checked in Hatari 2026-12-07 (text, then

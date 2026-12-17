@@ -35,7 +35,7 @@ in `build/logs/`.
 make                          # samples -> build/*.TOS, copied to stdisk/
 make run                      # Hatari in a window, HELLO.TOS starts by itself
 make run PRG=-                # just the EmuTOS desktop
-make shot                     # no window: screenshot after 8 s -> build/shot.png
+make shot                     # no window: after 8 s build/shot.png + build/shot.txt
 make shot PRG=HELLO.TOS SECONDS=12 KEYS='57'   # 57 = space: ends HELLO
 make LIBC=cmini               # with libcmini: HELLO.TOS 13 KB instead of 109 KB
 make mcp                      # Hatari for an AI agent (see "Debugging with an AI agent")
@@ -61,6 +61,12 @@ Hatari keeps its settings in `build/hatari/home`, never in your own Hatari confi
 
 `make shot` keys are single characters or ST scan codes (57 = space, 28 = Return, 1 = Esc),
 sent one by one after half of `SECONDS`.
+
+`build/shot.txt` is the text screen as plain text. The ST keeps no text in memory, so
+`tools/sttext.py` reads it from the screenshot: each character cell is compared with the system font
+of the TOS image (8x8 in low and medium resolution, 8x16 in high), also inverse text. It reads the
+text console's character grid - what TOS programs write; GEM text at other positions (menus,
+dialogs, icon labels) and graphics come out as `#`. Plain ASCII as in the other kits.
 
 EmuTOS's 192 KB image reports itself as TOS 1.04, like a typical ST.
 

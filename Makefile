@@ -4,7 +4,8 @@
 #   SHOT_MS=ms        how long make shot runs, in milliseconds (the unit every kit understands)
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run [PRG=HELLO.TOS]      Hatari in a window; PRG starts by itself after boot (- = desktop)
-#   make shot [PRG=..] [SECONDS=8] [KEYS='57']   headless: screenshot after SECONDS -> build/shot.png
+#   make shot [PRG=..] [SECONDS=8] [KEYS='57']   headless: screenshot after SECONDS -> build/shot.png,
+#                     text screen -> build/shot.txt (tools/sttext.py)
 #   PROGRAM=path/GAME.TOS         a program of your own (.TOS or .PRG, 8.3 name) for run, shot and mcp:
 #                                 copied onto drive C (stdisk/, name in capitals) and started as PRG -
 #                                 the name every kit understands
@@ -179,5 +180,5 @@ check:
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
-	rm -f build/*.TOS build/*.PRG build/*.sym build/shot.png build/slipbridge
+	rm -f build/*.TOS build/*.PRG build/*.sym build/shot.png build/shot.txt build/slipbridge
 	rm -rf build/sting build/stingdisk
