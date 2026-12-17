@@ -1,0 +1,55 @@
+{
+  "retrokit": "0.1",
+  "kit": "development-kit-atari-st-and-sting",
+  "machine": "atari-st",
+  "name": "Atari ST",
+  "cpu": "68000",
+  "screen": { "columns": 40, "rows": 25, "other_modes": ["80x25 (medium/high resolution)"] },
+  "languages": [
+    { "id": "c", "tool": "GCC 13 m68k-atari-mintelf (mintlib, or LIBC=cmini for small programs)" }
+  ],
+  "network": {
+    "hardware": "sting",
+    "emulated_by": "STinG over the ST's serial port, SLIP bridge to libslirp (make slip, make net)",
+    "library": { "include": "sting/ (stingapi.h, stinglib.h; Pure C conventions: -mshort -ffixed-d2 -ffixed-a2)", "optional": "tools/setup-linux.sh sting" }
+  },
+  "emulator": "Hatari (system package) with EmuTOS 1.4",
+  "roms": [
+    { "file": "TOS=/path/to/tos.img", "required": false, "fallback": "EmuTOS (free, in the kit)" }
+  ],
+  "setup": {
+    "linux": "tools/setup-linux.sh",
+    "macos": null,
+    "parts": ["binutils", "sysroot", "gcc", "libcmini", "emutos", "sting (optional)"],
+    "system_tools": ["hatari"]
+  },
+  "program": {
+    "formats": ["tos", "prg"],
+    "give_as": { "variable": "PROGRAM", "value": "{file}", "old_variable": "PRG",
+                 "kit_does": "copies it to stdisk/ (drive C) in capitals and starts it with --auto",
+                 "name_rule": "GEMDOS: 8.3 name, .TOS or .PRG" }
+  },
+  "commands": {
+    "check": "make check",
+    "build": "make",
+    "run":   "make run PROGRAM={file}",
+    "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
+    "mcp":   "make mcp PROGRAM={file}",
+    "stop":  null
+  },
+  "shot": {
+    "outputs": ["build/shot.png", "build/shot.txt"],
+    "shot_ms": { "variable": "SHOT_MS", "becomes": "SECONDS = ms / 1000, rounded up" },
+    "fps": 50,
+    "frames_mean": "no frames: SECONDS of wall clock (default 8); EmuTOS boots in about 5 s",
+    "keys": ["wait Nms", "type TEXT", "key NAME (MOD+KEY, scan code)", "joy DIR", "old form: CHAR / SCANCODE list at SECONDS/2"],
+    "key_core": {"wait": "wait Nms", "bare_wait": "ms", "joy": "cursor keys, fire = Space (Hatari FIFO has no joystick events)"},
+    "keys_note": "a list, not a script: all keys are sent one after another at half of SECONDS",
+    "needs": [],
+    "after": null
+  },
+  "mcp": { "name": "atari-st", "transport": "stdio", "command": "python3 tools/st_mcp.py", "started_by": "make mcp" },
+  "ports": {
+    "FWD": { "default": null, "proto": "tcp/udp", "what": "SLIP bridge port forwards, e.g. tcp:2323:23 (STinG runs only)" }
+  }
+}

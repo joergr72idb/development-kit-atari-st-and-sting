@@ -62,6 +62,8 @@ Toolchain only - real programs live in their own project folders and point to th
   nothing - st_mcp.py sends their UK scan codes (+ keydown/keyup 42 for Shift).
 - Breakpoint conditions: memory reads `(a0).w`, `($44c).b`, no arithmetic inside; a quoted
   "expression" is evaluated once when set.
+- `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
+  keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 
 ## Reference library (local, never in git)
 

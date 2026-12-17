@@ -177,6 +177,16 @@ and run `build/slipbridge --tty /dev/ttyUSB0 --baud 19200` on the PC (not tested
 like `STNGTEST.TOS` in the Makefile: STinG is Pure C code (16-bit `int`, may change d2/a2).
 Plan and background: [`docs/sting.md`](docs/sting.md).
 
+## The kit for tools: `retrokit.json`
+
+`retrokit.json` describes this kit for scripts and tools that drive several kits the same way
+(format version 0.1): the machine and its screen, the languages and network library, the setup
+script and its parts, the program formats and how a program is given (`PROGRAM=`), the commands
+(`make check`, `make`, `make run`, `make shot`, `make mcp`, `make stop`), what a shot writes and how
+long it runs (`SHOT_MS=`), the key script commands (with the core `wait Nms`, `type`, `key`, `joy`
+that every kit understands), the MCP server and the ports. In a command, `{file}`, `{ms}` and
+`{keys}` stand for the values a tool fills in. Every kit of the family has one in its top folder.
+
 ## The other kits
 
 The same kind of kit - toolchain, emulator, headless `make shot` and an MCP server for AI agents - for other machines:
