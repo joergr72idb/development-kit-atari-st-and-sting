@@ -1,6 +1,7 @@
 # Development kit for the Atari ST (and STinG): cross compiler + Hatari with EmuTOS.
 #   tools/setup-linux.sh          build the toolchain into opt/ (once)
 #   make                          the samples -> build/*.TOS, copied to stdisk/ (= drive C in Hatari)
+#   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run [PRG=HELLO.TOS]      Hatari in a window; PRG starts by itself after boot (- = desktop)
 #   make shot [PRG=..] [SECONDS=8] [KEYS='57']   headless: screenshot after SECONDS -> build/shot.png
 #   PROGRAM=path/GAME.TOS         a program of your own (.TOS or .PRG, 8.3 name) for run, shot and mcp:
@@ -52,7 +53,7 @@ ifneq ($(shell cat build/libc.txt 2>/dev/null),$(LIBC_ID))
 $(shell mkdir -p build && echo "$(LIBC_ID)" > build/libc.txt && rm -f build/*.TOS)
 endif
 
-.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program
+.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program check
 
 all: $(SAMPLES)
 	@mkdir -p stdisk && cp $(SAMPLES) stdisk/
@@ -147,6 +148,23 @@ sting-test: stingdisk build/slipbridge
 
 ver:
 	@$(CC) --version | head -1; hatari --version 2>/dev/null | head -1; ls opt/emutos/*uk.img
+
+# make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
+# (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+check:
+	@ok=1; \
+	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
+	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
+	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
+	need '$(X)/m68k-atari-mintelf-gcc' 'GCC m68k-atari-mintelf' 'tools/setup-linux.sh gcc'; \
+	need '$(K)/opt/emutos/etos192uk.img' 'EmuTOS' 'tools/setup-linux.sh emutos'; \
+	cmd 'hatari' 'sudo apt install hatari'; \
+	cmd 'gst2ascii' 'sudo apt install hatari (gst2ascii comes with it)'; \
+	cmd 'python3' 'sudo apt install python3'; \
+	may '$(CM)/libcmini.a' 'libcmini (LIBC=cmini)' 'not there: tools/setup-linux.sh libcmini'; \
+	may '$(K)/opt/sting' 'STinG (sting-run, sting-test)' 'not there: tools/setup-linux.sh sting'; \
+	if pkg-config --exists slirp 2>/dev/null; then printf 'ok        %s\n' 'libslirp (make slip)'; else printf 'optional  %s - %s\n' 'libslirp (make slip)' 'not there: sudo apt install libslirp-dev'; fi; \
+	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
 	rm -f build/*.TOS build/*.PRG build/*.sym build/shot.png build/slipbridge
