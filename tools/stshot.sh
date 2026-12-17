@@ -2,8 +2,10 @@
 # Headless Hatari run: boots EmuTOS with stdisk/ as drive C, starts a program, takes a screenshot
 # and reads the text screen from it (tools/sttext.py: <out>.txt next to <out.png>).
 #   tools/stshot.sh <PRG on drive C or -> <seconds> <out.png> [keys]
-# keys: sent one by one after half of the time - single characters or ST scan codes
-#       (57 = space, 28 = Return, 1 = Esc), e.g. "57" or "y 28". No window, no sound.
+# keys: a key script (tools/stkeys.py: wait Nms; type TEXT; key NAME; joy DIR - the core every kit
+#       understands), played from Hatari's start. The older form still works: single characters or ST
+#       scan codes (57 = space, 28 = Return, 1 = Esc), e.g. "57" or "y 28", sent one by one after half
+#       of the time. No window, no sound.
 set -e
 K="$(cd "$(dirname "$0")/.." && pwd)"
 PRG="$1"; SECS="${2:-10}"; OUT="${3:-$K/build/shot.png}"; KEYS="${4:-}"
@@ -16,7 +18,13 @@ HOME="$B/home" XDG_CONFIG_HOME="$B/home/.config" SDL_VIDEODRIVER=offscreen SDL_A
 pid=$!
 i=0; while [ ! -p "$B/fifo" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
 [ -p "$B/fifo" ] || { echo "Hatari did not start, see $B/shot.log"; exit 1; }
-if [ -n "$KEYS" ]; then
+case "$KEYS" in
+    *";"*|wait\ *|type\ *|key\ *|joy\ *) SCRIPT=1 ;;
+    *) SCRIPT= ;;
+esac
+if [ -n "$SCRIPT" ]; then
+    python3 -I "$K/tools/stkeys.py" "$B/fifo" "$SECS" "$KEYS" || { echo "hatari-shortcut quit" > "$B/fifo"; exit 1; }
+elif [ -n "$KEYS" ]; then
     sleep $((SECS / 2))
     for k in $KEYS; do echo "hatari-event keypress $k" > "$B/fifo"; sleep 0.3; done
     sleep $((SECS - SECS / 2))

@@ -20,6 +20,11 @@ Toolchain only - real programs live in their own project folders and point to th
   dat_table/form_width/form_height at +76, ROM base $FC0000 for 192 KB), resolution + origin tried, exact or
   nearest within 4 pixels, both polarities. Tested: HELLO low + mono, a Setscreen medium test with ESC p inverse.
   The GEM desktop's menu bar is not on the cell grid and icon labels use the 6x6 font: `#`.
+- Key script core (2026-12-17, same in all 8 kits): tools/stkeys.py plays `wait Nms; type; key NAME; joy DIR`
+  into the FIFO from Hatari's start (keys via st_mcp.py's Session.key_cmds, loaded with importlib), then waits
+  until SECONDS. stshot.sh takes it when KEYS has a ';' or starts with a command word; else the old form (keys at
+  SECONDS/2 - at 5 s they arrive before HELLO runs, old behaviour). joy = cursor keys, fire Space (no FIFO
+  joystick). Tested with a Crawcin scan code program: A b 1 Return Up Left Space F1 Ctrl+C Esc all exact.
 - `--harddrive stdisk` = GEMDOS drive C, `--auto C:\PRG` starts a program after boot.
 - EmuTOS 1.4, 192 KB UK image (`etos192uk.img`) - free, no Atari ROM in the kit.
 - HELLO.TOS: mintlib 109 KB, `LIBC=cmini` 13 KB; both checked in Hatari 2026-12-07 (text, then

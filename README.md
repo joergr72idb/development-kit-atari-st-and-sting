@@ -59,7 +59,15 @@ The emulated machine is a plain 1 MB colour Atari ST in low resolution
 (`MACHINE=ste MEMSIZE=4096 make run` for others, `TOS=/path/to/tos.img` for a real TOS image).
 Hatari keeps its settings in `build/hatari/home`, never in your own Hatari configuration.
 
-`make shot` keys are single characters or ST scan codes (57 = space, 28 = Return, 1 = Esc),
+`make shot` keys are a key script, played from Hatari's start (`tools/stkeys.py`): commands
+separated by `;` - `wait Nms` (milliseconds; `wait N` too: the ST counts in ms; EmuTOS needs about
+5 s to boot), `type TEXT` (UK keyboard, `\n` = Return), `key NAME` (RETURN ENTER SPACE ESC TAB
+BACKSPACE UP DOWN LEFT RIGHT F1-F10 HELP UNDO DELETE INSERT HOME, a character, a scan code, or
+`ctrl+c`, `shift+f1` ...), `joy DIR` (Hatari's FIFO has no joystick events: up, down, left, right
+tap the cursor keys, fire is Space). These four are the key script core: they mean the same in
+every kit (`wait 500ms` is half a second everywhere). E.g.
+`make shot SECONDS=14 KEYS='wait 7000ms; type hello\n; key ESC'`.
+The older form still works: single characters or ST scan codes (57 = space, 28 = Return, 1 = Esc),
 sent one by one after half of `SECONDS`.
 
 `build/shot.txt` is the text screen as plain text. The ST keeps no text in memory, so
