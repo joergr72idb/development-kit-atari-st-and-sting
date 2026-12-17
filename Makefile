@@ -1,6 +1,7 @@
 # Development kit for the Atari ST (and STinG): cross compiler + Hatari with EmuTOS.
 #   tools/setup-linux.sh          build the toolchain into opt/ (once)
 #   make                          the samples -> build/*.TOS, copied to stdisk/ (= drive C in Hatari)
+#   SHOT_MS=ms        how long make shot runs, in milliseconds (the unit every kit understands)
 #   make check        is the kit ready? tools, ROMs, system programs: ok / MISSING + the fix
 #   make run [PRG=HELLO.TOS]      Hatari in a window; PRG starts by itself after boot (- = desktop)
 #   make shot [PRG=..] [SECONDS=8] [KEYS='57']   headless: screenshot after SECONDS -> build/shot.png
@@ -34,6 +35,17 @@ PRG     := $(PROG_FILE)
 endif
 endif
 SECONDS ?= 8
+# SHOT_MS=ms: how long make shot runs, in milliseconds - the unit all kits share; here rounded
+# up to whole SECONDS of wall clock (SECONDS= still works and wins)
+SHOT_MS ?=
+ifneq ($(SHOT_MS),)
+ifneq ($(shell printf '%s' '$(SHOT_MS)' | grep -x '[0-9][0-9]*'),$(SHOT_MS))
+$(error SHOT_MS=$(SHOT_MS): a number of milliseconds, e.g. SHOT_MS=5000)
+endif
+ifeq ($(origin SECONDS),file)
+SECONDS := $(shell echo $$(( ($(SHOT_MS) + 999) / 1000 )))
+endif
+endif
 KEYS    ?=
 LIBC    ?= mintlib
 CM      := $(K)/opt/libcmini

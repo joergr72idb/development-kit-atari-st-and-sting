@@ -50,6 +50,10 @@ started as `PRG` (if `PRG=` is given too, it wins). Use an absolute path when th
 as `ok`, `MISSING` (with the command that fixes it) or `optional`. It fails (make exits non-zero) when
 something required is missing, so scripts and tools can test a kit before they use it.
 
+`SHOT_MS=ms` sets how long `make shot` runs, in milliseconds, the same way in every kit (for scripts
+and tools that drive several kits). Here it becomes whole `SECONDS` of wall clock (rounded up). Each kit keeps its own
+starting point, and `KEYS` keep their own syntax and units.
+
 `stdisk/` is drive **C:** in Hatari (GEMDOS hard disk emulation): put programs and data there.
 The emulated machine is a plain 1 MB colour Atari ST in low resolution
 (`MACHINE=ste MEMSIZE=4096 make run` for others, `TOS=/path/to/tos.img` for a real TOS image).
