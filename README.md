@@ -1,5 +1,10 @@
 # Development kit for the Atari ST and STinG
 
+> **Made with AI:** most of this project was built together with Claude, Anthropic's AI assistant:
+> much of the code, the documentation and the texts. The idea, the testing and the decisions about
+> what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
+> fine - thanks for stopping by!
+
 A cross-development kit for the **Atari ST**: write C (and 68000 assembler) on Linux, run it in the
 **Hatari** emulator with **EmuTOS**, and copy the same program to a real ST. Built like the other
 development kits (Atari XL, C64, CPC, Apple II): one setup script, `make run`, `make shot`.
