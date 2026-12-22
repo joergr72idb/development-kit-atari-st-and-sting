@@ -176,7 +176,11 @@ check:
 	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
 	need '$(X)/m68k-atari-mintelf-gcc' 'GCC m68k-atari-mintelf' 'tools/setup-linux.sh gcc'; \
 	need '$(K)/opt/emutos/etos192uk.img' 'EmuTOS' 'tools/setup-linux.sh emutos'; \
+	tested() { v=$$($$2 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1); [ -n "$$v" ] || return 0; \
+	  if [ "$$v" = "$$3" ]; then printf 'ok        %s %s (the tested version)\n' "$$1" "$$v"; \
+	  else printf 'note      %s %s here, the kit was tested with %s: builds and shots may differ\n' "$$1" "$$v" "$$3"; fi; }; \
 	cmd 'hatari' 'sudo apt install hatari'; \
+	tested 'Hatari' 'hatari --version' '2.6.1'; \
 	cmd 'gst2ascii' 'sudo apt install hatari (gst2ascii comes with it)'; \
 	cmd 'python3' 'sudo apt install python3'; \
 	may '$(CM)/libcmini.a' 'libcmini (LIBC=cmini)' 'not there: tools/setup-linux.sh libcmini'; \

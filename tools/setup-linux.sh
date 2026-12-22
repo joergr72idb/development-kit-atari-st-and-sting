@@ -15,7 +15,9 @@ JOBS="$(nproc)"
 
 # pinned versions (as tested 2026-12-07)
 BINUTILS_BRANCH=binutils-2_42-mintelf
+BINUTILS_REV=d60f917679fd2acdd0de0baed39801a79dabf5a7   # the branch moves: this commit (2026-09-23) is the tested one
 GCC_BRANCH=gcc-13-mintelf
+GCC_REV=5e5494e8fe4fc131c3ccc4e71cb3b8a1aefc926e        # GCC 13.5, commit of 2026-11-03
 MINTLIB=mintlib-0.60.1-mintelf-20240718-dev.tar.xz
 FDLIBM=fdlibm-20240425-mintelf-dev.tar.xz
 GEMLIB=gemlib-0.44.0-mintelf-20240425-dev.tar.xz
@@ -40,8 +42,10 @@ fetch() {  # fetch <url> <file>: once, into src/dl
     [ -s "$DL/$2" ] || { curl -sfL -o "$DL/$2.part" "$1" && mv -f "$DL/$2.part" "$DL/$2"; } || true
     [ -s "$DL/$2" ] || { echo "download failed: $1"; exit 1; }
 }
-clone() {  # clone <github repo> <dir> <branch or tag>: shallow, the repositories are big
+clone() {  # clone <github repo> <dir> <branch> <commit>: shallow (the repositories are big), at exactly that commit
     [ -d "$SRC/$2/.git" ] || git clone -q --depth 1 --branch "$3" "https://github.com/$1.git" "$SRC/$2"
+    [ "$(git -C "$SRC/$2" rev-parse HEAD)" = "$4" ] && return
+    git -C "$SRC/$2" fetch -q --depth 1 origin "$4" && git -C "$SRC/$2" checkout -q "$4"
 }
 
 prereqs() {
@@ -50,7 +54,7 @@ prereqs() {
 
 build_binutils() {
     step binutils binutils
-    clone freemint/m68k-atari-mint-binutils-gdb binutils "$BINUTILS_BRANCH"
+    clone freemint/m68k-atari-mint-binutils-gdb binutils "$BINUTILS_BRANCH" "$BINUTILS_REV"
     rm -rf "$K/build/binutils" && mkdir -p "$K/build/binutils"
     ( cd "$K/build/binutils" && "$SRC/binutils/configure" --target=$TARGET --prefix="$X" \
         --disable-nls --disable-werror --disable-gdb --disable-gdbserver --disable-sim \
@@ -70,7 +74,7 @@ build_sysroot() {   # headers + libraries for the ST: mintlib (libc), fdlibm (li
 
 build_gcc() {
     step gcc gcc
-    clone freemint/m68k-atari-mint-gcc gcc "$GCC_BRANCH"
+    clone freemint/m68k-atari-mint-gcc gcc "$GCC_BRANCH" "$GCC_REV"
     # gmp/mpfr/mpc/isl inside the gcc tree: no -dev packages needed
     [ -e "$SRC/gcc/gmp" ] || ( cd "$SRC/gcc" && ./contrib/download_prerequisites ) >"$LOG/gcc-prereq.log" 2>&1
     rm -rf "$K/build/gcc" && mkdir -p "$K/build/gcc"

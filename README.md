@@ -14,7 +14,7 @@ ST's serial port - in Hatari first, then on real hardware. See [STinG](#sting) b
 
 | Part | What | From |
 |---|---|---|
-| Compiler | GCC 13.5 + binutils 2.42 for `m68k-atari-mintelf`, built from source | [FreeMiNT](https://github.com/freemint) (`gcc-13-mintelf`, `binutils-2_42-mintelf`) |
+| Compiler | GCC 13.5 + binutils 2.42 for `m68k-atari-mintelf`, built from source | [FreeMiNT](https://github.com/freemint) (`gcc-13-mintelf` at `5e5494e8f`, `binutils-2_42-mintelf` at `d60f9176`) |
 | C library | mintlib 0.60.1, fdlibm (maths), gemlib 0.44 (GEM/AES/VDI) | Thorsten Otto's [cross-MiNT packages](https://tho-otto.de/crossmint.php) (68000 code, used only on the ST) |
 | Small C library | libcmini (master d4f4e0e; optional, much smaller programs) | [freemint/libcmini](https://github.com/freemint/libcmini) |
 | Emulator | Hatari (Debian/Ubuntu package) | [hatari.tuxfamily.org](https://hatari.tuxfamily.org/) |
