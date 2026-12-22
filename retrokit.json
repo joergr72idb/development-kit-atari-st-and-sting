@@ -14,6 +14,17 @@
     "library": { "include": "sting/ (stingapi.h, stinglib.h; Pure C conventions: -mshort -ffixed-d2 -ffixed-a2)", "optional": "tools/setup-linux.sh sting" }
   },
   "emulator": "Hatari (system package) with EmuTOS 1.4",
+  "vendor": "Atari",
+  "credits": [
+    {"name": "GCC and binutils for m68k-atari-mintelf", "by": "FreeMiNT", "role": "the C compiler, assembler and linker", "url": "https://github.com/freemint"},
+    {"name": "mintlib, fdlibm, gemlib", "by": "Thorsten Otto (cross-MiNT packages)", "role": "the C, maths and GEM libraries", "url": "https://tho-otto.de/crossmint.php"},
+    {"name": "libcmini", "by": "FreeMiNT", "role": "the small C library", "url": "https://github.com/freemint/libcmini"},
+    {"name": "Hatari", "by": "the Hatari team", "role": "the emulator", "url": "https://hatari.tuxfamily.org/"},
+    {"name": "EmuTOS", "by": "the EmuTOS team", "role": "the free TOS", "url": "https://emutos.sourceforge.io/"},
+    {"name": "STinG", "by": "Peter Rottengatter, Ronald Andersson", "role": "the TCP/IP stack (freeware)", "url": "https://github.com/th-otto/STinG"},
+    {"name": "TCP.STX 01.41", "by": "Christian Zietz", "role": "STinG's TCP module", "url": "https://github.com/RetroLoft/thehulk"},
+    {"name": "TheHulk", "by": "RetroLoft", "role": "where STinG is downloaded from; CART_NET.STX, the base of the kit's SLIP code", "url": "https://github.com/RetroLoft/thehulk"}
+  ],
   "roms": [
     { "file": "TOS=/path/to/tos.img", "required": false, "fallback": "EmuTOS (free, in the kit)" }
   ],
