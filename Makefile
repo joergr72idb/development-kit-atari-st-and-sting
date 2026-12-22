@@ -9,6 +9,8 @@
 #   PROGRAM=path/GAME.TOS         a program of your own (.TOS or .PRG, 8.3 name) for run, shot and mcp:
 #                                 copied onto drive C (stdisk/, name in capitals) and started as PRG -
 #                                 the name every kit understands
+#   make disk PROGRAM=path/GAME.TOS   a 720 KB floppy image with the program: IMAGE=path (default: beside
+#                                 the program, .st); an .st as PROGRAM is copied
 #   make LIBC=cmini               the same with libcmini: ~10 KB programs instead of ~100 KB
 #   make mcp [PRG=..] [MCP_HIDDEN=1]   Hatari for an AI agent (tools/st_mcp.py, .mcp.json): keys,
 #                                 screen, memory, breakpoints; MCP_HIDDEN=1: no window
@@ -66,7 +68,7 @@ ifneq ($(shell cat build/libc.txt 2>/dev/null),$(LIBC_ID))
 $(shell mkdir -p build && echo "$(LIBC_ID)" > build/libc.txt && rm -f build/*.TOS)
 endif
 
-.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program check
+.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program check disk
 
 all: $(SAMPLES)
 	@mkdir -p stdisk && cp $(SAMPLES) stdisk/
@@ -176,9 +178,25 @@ check:
 	cmd 'python3' 'sudo apt install python3'; \
 	may '$(CM)/libcmini.a' 'libcmini (LIBC=cmini)' 'not there: tools/setup-linux.sh libcmini'; \
 	may '$(K)/opt/sting' 'STinG (sting-run, sting-test)' 'not there: tools/setup-linux.sh sting'; \
+	if command -v mformat >/dev/null; then echo 'ok        mtools (make disk)'; else echo 'optional  mtools (make disk) - sudo apt install mtools'; fi; \
 	if pkg-config --exists slirp 2>/dev/null; then printf 'ok        %s\n' 'libslirp (make slip)'; else printf 'optional  %s - %s\n' 'libslirp (make slip)' 'not there: sudo apt install libslirp-dev'; fi; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
 	rm -f build/*.TOS build/*.PRG build/*.sym build/shot.png build/shot.txt build/slipbridge
 	rm -rf build/sting build/stingdisk
+
+# make disk: the program alone on a 720 KB double-sided floppy (.st = the raw sectors, what Hatari,
+# a Gotek or a FujiNet takes). mtools write the FAT12 file system, which TOS reads; the program sits
+# in the root, the user starts it from the desktop (an AUTO folder only takes .PRG files without GEM).
+IMAGE   ?= $(basename $(PROGRAM)).st
+disk:
+	@[ -f '$(PROGRAM)' ] || { echo "make disk: PROGRAM=file is missing or does not exist"; exit 2; }
+	@mkdir -p '$(dir $(IMAGE))'
+	@if [ '$(suffix $(PROGRAM))' = .st ]; then [ '$(abspath $(PROGRAM))' = '$(abspath $(IMAGE))' ] || cp '$(PROGRAM)' '$(IMAGE)'; else \
+	  case '$(suffix $(PROG_FILE))' in .TOS|.PRG|.TTP|.APP|.GTP) ;; *) echo "make disk: only .TOS, .PRG, .TTP, .APP or .GTP files"; exit 2;; esac; \
+	  [ $$(printf '%s' '$(basename $(PROG_FILE))' | wc -c) -le 8 ] || { echo "make disk: GEMDOS names have at most 8 characters"; exit 2; }; \
+	  command -v mformat >/dev/null || { echo "make disk needs mtools (sudo apt install mtools)"; exit 2; }; \
+	  rm -f '$(IMAGE)' && mformat -C -f 720 -v '$(basename $(PROG_FILE))' -i '$(IMAGE)' :: && \
+	  mcopy -i '$(IMAGE)' '$(PROGRAM)' '::/$(PROG_FILE)'; fi
+	@echo "disk image: $(IMAGE)"

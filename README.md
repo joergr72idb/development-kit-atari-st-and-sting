@@ -182,6 +182,15 @@ and run `build/slipbridge --tty /dev/ttyUSB0 --baud 19200` on the PC (not tested
 like `STNGTEST.TOS` in the Makefile: STinG is Pure C code (16-bit `int`, may change d2/a2).
 Plan and background: [`docs/sting.md`](docs/sting.md).
 
+## Disk images: `make disk`
+
+```sh
+make disk PROGRAM=/path/to/GAME.TOS                # -> /path/to/GAME.st     # IMAGE=path: somewhere else
+```
+
+The program alone on a 720 KB floppy (`.st`, FAT12 written by mtools: `sudo apt install mtools`); start it from the desktop. An `.st` as `PROGRAM` is copied. Tested: Hatari boots such a floppy (without drive C, with the program in `A:\AUTO` for the test) and runs `HELLO.TOS`. `tools/stshot.sh` also takes a path with a drive now, e.g. `A:\GAME.TOS` with `HATARI_EXTRA="--disk-a game.st"`.
+The Retro Workbench runs it after every good build when the project file says `"disk": true`.
+
 ## The kit for tools: `retrokit.json`
 
 `retrokit.json` describes this kit for scripts and tools that drive several kits the same way

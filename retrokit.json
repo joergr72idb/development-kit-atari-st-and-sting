@@ -41,8 +41,11 @@
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
-    "stop":  null
+    "stop":  null,
+    "disk":  "make disk PROGRAM={file} IMAGE={image}"
   },
+  "disk": { "format": "st", "extension": ".st", "boots": false,
+           "note": "720 KB floppy (mtools, FAT12): start the program from the desktop" },
   "shot": {
     "outputs": ["build/shot.png", "build/shot.txt"],
     "shot_ms": { "variable": "SHOT_MS", "becomes": "SECONDS = ms / 1000, rounded up" },

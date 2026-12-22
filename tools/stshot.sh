@@ -1,7 +1,7 @@
 #!/bin/sh
 # Headless Hatari run: boots EmuTOS with stdisk/ as drive C, starts a program, takes a screenshot
 # and reads the text screen from it (tools/sttext.py: <out>.txt next to <out.png>).
-#   tools/stshot.sh <PRG on drive C or -> <seconds> <out.png> [keys]
+#   tools/stshot.sh <PRG on drive C, a path with a drive (A:\GAME.TOS), or -> <seconds> <out.png> [keys]
 # keys: a key script (tools/stkeys.py: wait Nms; type TEXT; key NAME; joy DIR - the core every kit
 #       understands), played from Hatari's start. The older form still works: single characters or ST
 #       scan codes (57 = space, 28 = Return, 1 = Esc), e.g. "57" or "y 28", sent one by one after half
@@ -12,6 +12,7 @@ PRG="$1"; SECS="${2:-10}"; OUT="${3:-$K/build/shot.png}"; KEYS="${4:-}"
 TXT="${OUT%.png}.txt"
 B="$K/build/hatari"; mkdir -p "$B/home" "$B/shot"; rm -f "$B/fifo" "$B/shot"/*.png "$TXT"
 AUTO=""; [ "$PRG" = "-" ] || AUTO="--auto C:\\$PRG"
+case "$PRG" in *:*) AUTO="--auto $PRG";; esac     # with a drive (A:\GAME.TOS from a floppy: HATARI_EXTRA="--disk-a x.st")
 HOME="$B/home" XDG_CONFIG_HOME="$B/home/.config" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     timeout $((SECS + 30)) hatari $("$K/tools/hatari-opts.sh") --screenshot-dir "$B/shot" \
     --cmd-fifo "$B/fifo" $AUTO >"$B/shot.log" 2>&1 &
