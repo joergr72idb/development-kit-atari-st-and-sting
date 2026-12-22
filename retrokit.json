@@ -42,8 +42,12 @@
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",
     "mcp":   "make mcp PROGRAM={file}",
     "stop":  null,
-    "disk":  "make disk PROGRAM={file} IMAGE={image}"
+    "disk":  "make disk PROGRAM={file} IMAGE={image}",
+    "new":   "make new DIR={dir} NAME={name}"
   },
+  "template": { "core": "template/core", "machine": "template/platforms/atari-st", "creates": "platforms/atari-st",
+               "program": "make -s program",
+               "note": "make new writes DIR/core/ (only missing files: the program, shared by all kits) and DIR/platforms/atari-st/ (machine layer + Makefile: make, run, shot, disk, program); in DIR/platforms/atari-st, make -s program prints the program's path" },
   "disk": { "format": "st", "extension": ".st", "boots": false,
            "note": "720 KB floppy (mtools, FAT12): start the program from the desktop" },
   "shot": {

@@ -9,6 +9,9 @@
 #   PROGRAM=path/GAME.TOS         a program of your own (.TOS or .PRG, 8.3 name) for run, shot and mcp:
 #                                 copied onto drive C (stdisk/, name in capitals) and started as PRG -
 #                                 the name every kit understands
+#   make new DIR=../my-game   a new C project from template/: my-game/core/ (the program, shared by the
+#                     kits) + my-game/platforms/atari-st/ (this machine's layer + Makefile); NAME=name for the
+#                     program (default: the folder's name). Another kit's make new adds its machine.
 #   make disk PROGRAM=path/GAME.TOS   a 720 KB floppy image with the program: IMAGE=path (default: beside
 #                                 the program, .st); an .st as PROGRAM is copied
 #   make LIBC=cmini               the same with libcmini: ~10 KB programs instead of ~100 KB
@@ -68,7 +71,7 @@ ifneq ($(shell cat build/libc.txt 2>/dev/null),$(LIBC_ID))
 $(shell mkdir -p build && echo "$(LIBC_ID)" > build/libc.txt && rm -f build/*.TOS)
 endif
 
-.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program check disk
+.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program check disk new
 
 all: $(SAMPLES)
 	@mkdir -p stdisk && cp $(SAMPLES) stdisk/
@@ -185,6 +188,25 @@ check:
 clean:
 	rm -f build/*.TOS build/*.PRG build/*.sym build/shot.png build/shot.txt build/slipbridge
 	rm -rf build/sting build/stingdisk
+
+# make new: core/ only where a file is missing (a second kit keeps the project's own program);
+# DIR and NAME only from the command line (WSL sets NAME in the environment: the computer's
+# name; the QL kit has a DIR of its own)
+NEW_MACHINE := atari-st
+NEW_NAME     = $(shell printf %s '$(if $(filter command line,$(origin NAME)),$(NAME),$(notdir $(abspath $(DIR))))' | tr A-Z a-z | tr -cd a-z0-9)
+new:
+	@[ '$(origin DIR)' = 'command line' ] || { echo 'usage: make new DIR=../my-game [NAME=mygame]'; exit 2; }
+	@[ ! -e '$(DIR)/platforms/$(NEW_MACHINE)' ] || { echo '$(DIR)/platforms/$(NEW_MACHINE) exists already'; exit 1; }
+	@n='$(NEW_NAME)'; n=$${n:-hello}; t='$(DIR)/platforms/$(NEW_MACHINE)'; \
+	mkdir -p '$(DIR)/core' "$$t" || exit 1; \
+	for f in template/core/*; do \
+	    if [ -e '$(DIR)/core/'$${f##*/} ]; then echo "$(DIR)/core/$${f##*/} is there already: kept"; \
+	    else cp "$$f" '$(DIR)/core/' || exit 1; fi; done; \
+	for f in template/platforms/$(NEW_MACHINE)/* template/platforms/$(NEW_MACHINE)/.gitignore; do \
+	    sed "s/@NAME@/$$n/g" "$$f" > "$$t/$${f##*/}" || exit 1; done; \
+	echo "$$t: $$n for the $(NEW_MACHINE) - next: cd $$t && make run"; \
+	case '$(abspath $(DIR))' in '$(abspath ..)'/*) ;; *) \
+	    echo "(the project is not next to this kit: build there with make DEV=$(CURDIR))";; esac
 
 # make disk: the program alone on a 720 KB double-sided floppy (.st = the raw sectors, what Hatari,
 # a Gotek or a FujiNet takes). mtools write the FAT12 file system, which TOS reads; the program sits

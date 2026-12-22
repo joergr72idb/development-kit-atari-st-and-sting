@@ -182,6 +182,30 @@ and run `build/slipbridge --tty /dev/ttyUSB0 --baud 19200` on the PC (not tested
 like `STNGTEST.TOS` in the Makefile: STinG is Pure C code (16-bit `int`, may change d2/a2).
 Plan and background: [`docs/sting.md`](docs/sting.md).
 
+## A new project: `make new`
+
+```sh
+make new DIR=../my-game              # NAME=mygame for the program (default: the folder's name)
+cd ../my-game/platforms/atari-st && make run
+```
+
+writes a small C project that builds, runs and shoots at once:
+
+- `my-game/core/` - the program (`main.c`: says hello, counts keys until RETURN) and
+  `retro_platform.h`, the calls it may use: `rp_init`, `rp_clear`, `rp_print`, `rp_key`,
+  `rp_wait_key`, `rp_exit`. The rules for portable C on all the kits' compilers are in that file.
+- `my-game/platforms/atari-st/` - this machine's layer (`platform.c`, `platform.h`) and a `Makefile` with
+  `make`, `make run`, `make shot`, `make disk`, `make clean` and `make program` (prints the program's path).
+
+`core/` is the same in every kit with `make new`. Run `make new DIR=../my-game` in another kit (e.g.
+`development-kit-amiga-and-fujinet`) and `platforms/amiga/` joins the project around the same core; files
+already in `core/` are kept. The project's Makefiles find the kit in `my-game/devkits/` or next to
+the project folder; from anywhere else: `make DEV=/path/to/this/kit`.
+
+The program is `build/NAME.TOS` (capitals, at most 8 characters). Text goes through the TOS console
+(VT52), keys through the BIOS (cursor keys by their scan codes); `rp_exit` waits for a key before the
+desktop draws over the screen.
+
 ## Disk images: `make disk`
 
 ```sh
