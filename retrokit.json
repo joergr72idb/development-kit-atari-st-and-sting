@@ -48,6 +48,7 @@
   },
   "commands": {
     "check": "make check",
+    "versions": "make -s versions",
     "build": "make",
     "run":   "make run PROGRAM={file}",
     "shot":  "make shot PROGRAM={file} SHOT_MS={ms} KEYS={keys}",

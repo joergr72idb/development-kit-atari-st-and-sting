@@ -55,6 +55,11 @@ started as `PRG` (if `PRG=` is given too, it wins). Use an absolute path when th
 as `ok`, `MISSING` (with the command that fixes it) or `optional`. It fails (make exits non-zero) when
 something required is missing, so scripts and tools can test a kit before they use it.
 
+`make versions` lists what the kit has really built on this computer, one `name: version` line
+per part: the kit's own commit, every source checkout in `src/` with its tag or commit
+(`(patched)` where the kit applies a patch), versions in download names, tools from the system's
+packages. The setup builds pinned versions only; paste this list into a bug report.
+
 `SHOT_MS=ms` sets how long `make shot` runs, in milliseconds, the same way in every kit (for scripts
 and tools that drive several kits). Here it becomes whole `SECONDS` of wall clock (rounded up). Each kit keeps its own
 starting point, and `KEYS` keep their own syntax and units.

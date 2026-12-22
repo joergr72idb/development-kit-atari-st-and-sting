@@ -71,7 +71,7 @@ ifneq ($(shell cat build/libc.txt 2>/dev/null),$(LIBC_ID))
 $(shell mkdir -p build && echo "$(LIBC_ID)" > build/libc.txt && rm -f build/*.TOS)
 endif
 
-.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program check disk new
+.PHONY: all run shot mcp ver clean slip slip-test net stingdisk sting-run sting-test program check disk new versions
 
 all: $(SAMPLES)
 	@mkdir -p stdisk && cp $(SAMPLES) stdisk/
@@ -169,6 +169,11 @@ ver:
 
 # make check: is the kit ready? Every tool, ROM and system program the targets need: ok, MISSING
 # (with the command that fixes it) or optional; it fails (make exits non-zero) when something required is missing
+# make versions: what this kit has built on this computer, one "name: version" line per part
+# (git checkouts in src/, versions in download names, tools from apt/brew) - for bug reports
+versions:
+	@tools/versions.sh 'Hatari=hatari --version'
+
 check:
 	@ok=1; \
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
