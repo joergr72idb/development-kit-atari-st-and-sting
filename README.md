@@ -60,6 +60,10 @@ per part: the kit's own commit, every source checkout in `src/` with its tag or 
 (`(patched)` where the kit applies a patch), versions in download names, tools from the system's
 packages. The setup builds pinned versions only; paste this list into a bug report.
 
+Tags (`v1.0`, `v1.1`, ...) mark tested sets: the kit with exactly the tool versions its setup
+pins, checked with `make check` and a shot. `git checkout v1.0` gives the kit as it was tested;
+the tag's message lists the versions (`git show v1.0`). `main` may be newer and not tested yet.
+
 `SHOT_MS=ms` sets how long `make shot` runs, in milliseconds, the same way in every kit (for scripts
 and tools that drive several kits). Here it becomes whole `SECONDS` of wall clock (rounded up). Each kit keeps its own
 starting point, and `KEYS` keep their own syntax and units.
