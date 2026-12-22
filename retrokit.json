@@ -29,6 +29,12 @@
                  "kit_does": "copies it to stdisk/ (drive C) in capitals and starts it with --auto",
                  "name_rule": "GEMDOS: 8.3 name, .TOS or .PRG" }
   },
+  "memory": {
+    "read": "tos-header",
+    "areas": [
+      { "name": "RAM", "size": 1048576, "note": "text + data + BSS from the TOS header, against the 1 MB of the kit's Hatari (--memsize 1024, MEMSIZE=); EmuTOS, the screen and the program's heap use part of it" }
+    ]
+  },
   "commands": {
     "check": "make check",
     "build": "make",
