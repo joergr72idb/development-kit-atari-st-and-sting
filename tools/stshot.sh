@@ -7,6 +7,9 @@
 #       scan codes (57 = space, 28 = Return, 1 = Esc), e.g. "57" or "y 28", sent one by one after half
 #       of the time. No window, no sound.
 set -e
+# macOS: SDL3 (behind sdl2-compat) gives every window OpenGL by default, which SDL's offscreen
+# driver cannot create - SDL_VIDEO_EXTERNAL_CONTEXT=1 turns that default off
+if [ "$(uname -s)" = Darwin ]; then export SDL_VIDEO_EXTERNAL_CONTEXT=1; fi
 K="$(cd "$(dirname "$0")/.." && pwd)"
 PRG="$1"; SECS="${2:-10}"; OUT="${3:-$K/build/shot.png}"; KEYS="${4:-}"
 TXT="${OUT%.png}.txt"

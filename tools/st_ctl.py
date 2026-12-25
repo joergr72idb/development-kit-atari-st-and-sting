@@ -54,6 +54,8 @@ class Hatari:
         env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"))
         if hidden:
             env.update(SDL_VIDEODRIVER="offscreen", SDL_AUDIODRIVER="dummy")
+            if sys.platform == "darwin":   # SDL3 would give the window OpenGL, offscreen has none
+                env["SDL_VIDEO_EXTERNAL_CONTEXT"] = "1"
         opts = subprocess.check_output([os.path.join(KIT, "tools", "hatari-opts.sh")], text=True).split()
         cmd = ["hatari"] + opts + ["--cmd-fifo", FIFO, "--screenshot-dir", SHOTS, "--conout", "2",
                                    "--log-file", os.path.join(DIR, "hatari.log")]

@@ -5,7 +5,7 @@
 > what goes in are mine. If you'd rather not spend your time on AI-assisted work, that's completely
 > fine - thanks for stopping by!
 
-A cross-development kit for the **Atari ST**: write C (and 68000 assembler) on Linux, run it in the
+A cross-development kit for the **Atari ST**: write C (and 68000 assembler) on Linux or macOS, run it in the
 **Hatari** emulator with **EmuTOS**, and copy the same program to a real ST. Built like the other
 development kits (Atari XL, C64, CPC, Apple II): one setup script, `make run`, `make shot`.
 
@@ -33,6 +33,19 @@ make ver
 
 `tools/setup-linux.sh gcc` (or `binutils sysroot libcmini emutos`) rebuilds only that part. Logs are
 in `build/logs/`.
+
+## Setup (macOS)
+
+```sh
+tools/setup-macos.sh          # Homebrew packages (hatari, bison, gmp, mpfr, libmpc, ...), then the same builds
+make ver
+```
+
+Apple Silicon, macOS 27, tested 2026-12-26 (Hatari 2.6.1 from Homebrew). Differences: GCC uses
+Homebrew's gmp/mpfr/mpc instead of the in-tree copies, binutils and GCC link the system zlib (their
+bundled zlib no longer compiles against the macOS SDK), and headless Hatari runs set
+`SDL_VIDEO_EXTERNAL_CONTEXT=1` (SDL3 would give the offscreen window OpenGL). Tested: `make`,
+`make shot` (HELLO.TOS).
 
 ## Use
 

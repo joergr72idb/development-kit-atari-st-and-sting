@@ -66,6 +66,14 @@ Toolchain only - real programs live in their own project folders and point to th
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 - `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own.
 
+## macOS (2026-12-26)
+
+- `tools/setup-macos.sh`: Homebrew bison (on PATH: macOS's is too old for GCC), gmp/mpfr/libmpc via
+  --with-gmp etc. (no download_prerequisites), --without-isl, --with-system-zlib for binutils and GCC
+  (bundled zlib: `#define fdopen(fd,mode) NULL` breaks the SDK's _stdio.h), `shasum -a 256 -c`.
+- stshot.sh and st_ctl.py set SDL_VIDEO_EXTERNAL_CONTEXT=1 on macOS: otherwise Hatari's offscreen window
+  fails ("Could not initialize OpenGL / GLES library") and stshot.sh hangs writing to the fifo.
+
 ## Reference library (local, never in git)
 
 - Before stating registers, addresses, timings or ROM/BIOS/OS calls, search the private reference

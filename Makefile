@@ -26,6 +26,9 @@
 #   make ver                      compiler and emulator versions
 # A program of your own: see README ("Your own program").
 
+DARWIN  := $(filter Darwin,$(shell uname -s))
+SETUP   := tools/setup-$(if $(DARWIN),macos,linux).sh
+APT     := $(if $(DARWIN),brew install,sudo apt install)
 K       := $(abspath .)
 X       := $(K)/opt/cross/bin
 CC      := $(X)/m68k-atari-mintelf-gcc
@@ -138,7 +141,7 @@ build/STNGTEST.TOS: $(SLIB) build/sting/stngtest.o
 # serial port and switches it on (settings in DEFAULT.CFG). Config files get CR LF.
 SD := build/stingdisk
 stingdisk: build/SLIP.STX build/STNGTEST.TOS sting/DEFAULT.CFG sting/ROUTE.TAB
-	@[ -f opt/sting/STING.PRG ] || { echo "STinG is missing: tools/setup-linux.sh sting"; exit 1; }
+	@[ -f opt/sting/STING.PRG ] || { echo "STinG is missing: $(SETUP) sting"; exit 1; }
 	@rm -rf $(SD)
 	@mkdir -p $(SD)/AUTO $(SD)/STING
 	cp opt/sting/STING.PRG $(SD)/AUTO/
@@ -179,19 +182,19 @@ check:
 	need() { if [ -n "$$1" ] && [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'MISSING   %s - %s\n' "$$2" "$$3"; ok=0; fi; }; \
 	cmd()  { if command -v "$$1" >/dev/null 2>&1; then printf 'ok        %s\n' "$$1"; else printf 'MISSING   %s - %s\n' "$$1" "$$2"; ok=0; fi; }; \
 	may()  { if [ -e "$$1" ]; then printf 'ok        %s\n' "$$2"; else printf 'optional  %s - %s\n' "$$2" "$$3"; fi; }; \
-	need '$(X)/m68k-atari-mintelf-gcc' 'GCC m68k-atari-mintelf' 'tools/setup-linux.sh gcc'; \
-	need '$(K)/opt/emutos/etos192uk.img' 'EmuTOS' 'tools/setup-linux.sh emutos'; \
+	need '$(X)/m68k-atari-mintelf-gcc' 'GCC m68k-atari-mintelf' '$(SETUP) gcc'; \
+	need '$(K)/opt/emutos/etos192uk.img' 'EmuTOS' '$(SETUP) emutos'; \
 	tested() { v=$$($$2 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1); [ -n "$$v" ] || return 0; \
 	  if [ "$$v" = "$$3" ]; then printf 'ok        %s %s (the tested version)\n' "$$1" "$$v"; \
 	  else printf 'note      %s %s here, the kit was tested with %s: builds and shots may differ\n' "$$1" "$$v" "$$3"; fi; }; \
-	cmd 'hatari' 'sudo apt install hatari'; \
+	cmd 'hatari' '$(APT) hatari'; \
 	tested 'Hatari' 'hatari --version' '2.6.1'; \
-	cmd 'gst2ascii' 'sudo apt install hatari (gst2ascii comes with it)'; \
-	cmd 'python3' 'sudo apt install python3'; \
-	may '$(CM)/libcmini.a' 'libcmini (LIBC=cmini)' 'not there: tools/setup-linux.sh libcmini'; \
-	may '$(K)/opt/sting' 'STinG (sting-run, sting-test)' 'not there: tools/setup-linux.sh sting'; \
-	if command -v mformat >/dev/null; then echo 'ok        mtools (make disk)'; else echo 'optional  mtools (make disk) - sudo apt install mtools'; fi; \
-	if pkg-config --exists slirp 2>/dev/null; then printf 'ok        %s\n' 'libslirp (make slip)'; else printf 'optional  %s - %s\n' 'libslirp (make slip)' 'not there: sudo apt install libslirp-dev'; fi; \
+	cmd 'gst2ascii' '$(APT) hatari (gst2ascii comes with it)'; \
+	cmd 'python3' '$(if $(DARWIN),xcode-select --install,sudo apt install python3)'; \
+	may '$(CM)/libcmini.a' 'libcmini (LIBC=cmini)' 'not there: $(SETUP) libcmini'; \
+	may '$(K)/opt/sting' 'STinG (sting-run, sting-test)' 'not there: $(SETUP) sting'; \
+	if command -v mformat >/dev/null; then echo 'ok        mtools (make disk)'; else echo 'optional  mtools (make disk) - $(APT) mtools'; fi; \
+	if pkg-config --exists slirp 2>/dev/null; then printf 'ok        %s\n' 'libslirp (make slip)'; else printf 'optional  %s - %s\n' 'libslirp (make slip)' 'not there: $(APT) $(if $(DARWIN),libslirp,libslirp-dev)'; fi; \
 	if [ $$ok = 1 ]; then echo "the kit is ready"; else echo "the kit is NOT ready: see MISSING above"; exit 1; fi
 
 clean:
@@ -227,7 +230,7 @@ disk:
 	@if [ '$(suffix $(PROGRAM))' = .st ]; then [ '$(abspath $(PROGRAM))' = '$(abspath $(IMAGE))' ] || cp '$(PROGRAM)' '$(IMAGE)'; else \
 	  case '$(suffix $(PROG_FILE))' in .TOS|.PRG|.TTP|.APP|.GTP) ;; *) echo "make disk: only .TOS, .PRG, .TTP, .APP or .GTP files"; exit 2;; esac; \
 	  [ $$(printf '%s' '$(basename $(PROG_FILE))' | wc -c) -le 8 ] || { echo "make disk: GEMDOS names have at most 8 characters"; exit 2; }; \
-	  command -v mformat >/dev/null || { echo "make disk needs mtools (sudo apt install mtools)"; exit 2; }; \
+	  command -v mformat >/dev/null || { echo "make disk needs mtools ($(APT) mtools)"; exit 2; }; \
 	  rm -f '$(IMAGE)' && mformat -C -f 720 -v '$(basename $(PROG_FILE))' -i '$(IMAGE)' :: && \
 	  mcopy -i '$(IMAGE)' '$(PROGRAM)' '::/$(PROG_FILE)'; fi
 	@echo "disk image: $(IMAGE)"
