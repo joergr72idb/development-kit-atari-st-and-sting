@@ -30,7 +30,7 @@
   ],
   "setup": {
     "linux": "tools/setup-linux.sh",
-    "macos": null,
+    "macos": "tools/setup-macos.sh",
     "parts": ["binutils", "sysroot", "gcc", "libcmini", "emutos", "sting (optional)"],
     "system_tools": ["hatari"]
   },
