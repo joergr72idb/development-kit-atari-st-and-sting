@@ -64,6 +64,7 @@ Toolchain only - real programs live in their own project folders and point to th
   "expression" is evaluated once when set.
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
+- Hatari's `r` prints the PC line in lower-case hex: `registers` missed `PC` until 2026-12-28.
 - `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own.
 
 ## macOS (2026-12-26)

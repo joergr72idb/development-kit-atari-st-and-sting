@@ -318,7 +318,7 @@ class Session:
     def t_registers(self):
         out = self.debug("r")
         regs = {k: v for k, v in re.findall(r"\b([DA][0-7]|USP|ISP|SSP|SR)[ =]+([0-9A-Fa-f]{4,8})\b", out)}
-        m = re.search(r"^([0-9A-F]{8}) ", out, re.M)
+        m = re.search(r"^([0-9A-Fa-f]{8}) ", out, re.M)
         if m:
             pc = int(m.group(1), 16)
             regs["PC"] = f"{pc:08X}"
