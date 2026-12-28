@@ -66,6 +66,9 @@ Toolchain only - real programs live in their own project folders and point to th
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 - Hatari's `r` prints the PC line in lower-case hex: `registers` missed `PC` until 2026-12-28.
 - `make new` (2026-12-22): `template/core/` is a copy of the Retro Workbench's `template/core/` (its `tools/sync-template.sh` writes it, its unit test checks it): change it there, not here. `template/platforms/*/` is this kit's own. Its Makefile writes `build/NAME.lbl` with nm before the strip (2026-12-28; every C name, relative to TEXT): the workbench's inspector reads it.
+- `make new` layer, colours/own characters/sound (2026-12-28, from the example game Solder Bugs): `rp_colour`,
+  `rp_shape`, `rp_tone`. Test: the workbench's `platform/test/show.c` (and `layer.c`) as core/main.c. The key click (conterm $484 bit 0) is off while
+  a program runs: it plays on the sound chip's channel A too.
 - st_ctl.py `debug` on a running ST: Hatari drops a command that arrives on the FIFO right behind another one. The end mark is sent when the command's echo is back, repeated if lost, with a new number each time (before 2026-12-28 every answer took the 10 s timeout).
 
 ## macOS (2026-12-26)

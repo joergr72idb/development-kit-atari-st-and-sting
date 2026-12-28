@@ -219,14 +219,17 @@ writes a small C project that builds, runs and shoots at once:
 - `my-game/core/` - the program (`main.c`: says hello, counts keys until RETURN) and
   `retro_platform.h`, the calls it may use: `rp_init`, `rp_clear`, `rp_print`, `rp_text`
   (text at a fixed place), `rp_clock` (a clock, `RP_HZ` counts a second), `rp_key`, `rp_wait_key`,
-  `rp_stick` and `rp_fire` (joystick: the joystick port; `KEYS='joy ...'` cannot move it, Hatari's script channel only has keys), `rp_exit`.
+  `rp_stick` and `rp_fire` (joystick: the joystick port; `KEYS='joy ...'` cannot move it, Hatari's script channel only has keys), `rp_exit`,
+  and for games `rp_colour` (six colours), `rp_shape` (own characters) and `rp_tone` (sound).
+  Here: black on white on a monochrome monitor, sound: the sound chip; `make run` has the sound on.
   The rules for portable C on all the kits' compilers are in that file.
 - `my-game/platforms/atari-st/` - this machine's layer (`platform.c`, `platform.h`) and a `Makefile` with
   `make`, `make run`, `make shot`, `make disk`, `make clean` and `make program` (prints the program's path).
 
 `core/` is the same in every kit with `make new`. Run `make new DIR=../my-game` in another kit (e.g.
 `development-kit-amiga-and-fujinet`) and `platforms/amiga/` joins the project around the same core; files
-already in `core/` are kept. The project's Makefiles find the kit in `my-game/devkits/` or next to
+already in `core/` are kept (only a `retro_platform.h` from an older kit that you did not change is
+brought up to date, because the new machine needs its new calls). The project's Makefiles find the kit in `my-game/devkits/` or next to
 the project folder; from anywhere else: `make DEV=/path/to/this/kit`.
 
 The program is `build/NAME.TOS` (capitals, at most 8 characters). Text goes through the TOS console

@@ -211,8 +211,10 @@ new:
 	@[ ! -e '$(DIR)/platforms/$(NEW_MACHINE)' ] || { echo '$(DIR)/platforms/$(NEW_MACHINE) exists already'; exit 1; }
 	@n='$(NEW_NAME)'; n=$${n:-hello}; t='$(DIR)/platforms/$(NEW_MACHINE)'; \
 	mkdir -p '$(DIR)/core' "$$t" || exit 1; \
+	sh template/update-core.sh '$(DIR)/core' || exit 1; \
 	for f in template/core/*; do \
-	    if [ -e '$(DIR)/core/'$${f##*/} ]; then echo "$(DIR)/core/$${f##*/} is there already: kept"; \
+	    if cmp -s "$$f" '$(DIR)/core/'$${f##*/}; then :; \
+	    elif [ -e '$(DIR)/core/'$${f##*/} ]; then echo "$(DIR)/core/$${f##*/} is there already: kept"; \
 	    else cp "$$f" '$(DIR)/core/' || exit 1; fi; done; \
 	for f in template/platforms/$(NEW_MACHINE)/* template/platforms/$(NEW_MACHINE)/.gitignore; do \
 	    sed "s/@NAME@/$$n/g" "$$f" > "$$t/$${f##*/}" || exit 1; done; \

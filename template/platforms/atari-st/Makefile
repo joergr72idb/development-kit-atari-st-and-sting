@@ -41,7 +41,7 @@ $(PROG): $(CORE) platform.c $(HDRS)
 	$(STRIP) $@
 
 run: $(PROG)
-	$(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
+	HATARI_SOUND="--sound 44100" $(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
 
 shot: $(PROG)
 	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/$(PROG) SHOT_MS=$(SHOT_MS) KEYS='$(KEYS)'
