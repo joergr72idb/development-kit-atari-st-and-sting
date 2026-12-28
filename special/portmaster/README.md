@@ -126,6 +126,9 @@ while it reads the floppy. A real ST needs no relay.
 3. Start the Quest server, switch the ST on with the disk in drive A: STinG loads, then the desktop appears.
 4. First `PING.PRG` to the PortMaster's own address, then `QUEST.TOS`. Low resolution, colour monitor.
 
+Tested: an Iomega 3.5" USB floppy drive (Linux reports it as "CITIZEN X1DE-USB") wrote the 720 KB disk under Linux, and a
+real Atari ST could read it. STinG and Quest have not yet been confirmed on a real ST.
+
 To watch: lost bytes at 19200 baud (step 5 in [`docs/sting.md`](../../docs/sting.md)), and STinG with the original TOS (tested
 with EmuTOS only).
 
