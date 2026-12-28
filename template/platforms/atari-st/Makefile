@@ -20,6 +20,7 @@ $(error the Atari ST kit $(KIT) is neither in $(TOP)/devkits/ nor next to $(TOP)
 endif
 CC      := $(DEV)/opt/cross/bin/m68k-atari-mintelf-gcc
 STRIP   := $(DEV)/opt/cross/bin/m68k-atari-mintelf-strip
+NM      := $(DEV)/opt/cross/bin/m68k-atari-mintelf-nm
 SHOT_MS ?= 12000
 KEYS    ?=
 
@@ -35,6 +36,8 @@ all: $(PROG)
 $(PROG): $(CORE) platform.c $(HDRS)
 	mkdir -p build
 	$(CC) $(CFLAGS) -Wl,-Map,build/$(NAME).map -o $@ $(CORE) platform.c
+	# every C name, static ones too, before they are stripped: for the Retro Workbench's inspector
+	$(NM) $@ | awk '$$2 ~ /^[TtDdBb]$$/ && $$3 ~ /^[A-Za-z_][A-Za-z0-9_]*$$/ { print "al " $$1 " ._" $$3 }' > build/$(NAME).lbl
 	$(STRIP) $@
 
 run: $(PROG)

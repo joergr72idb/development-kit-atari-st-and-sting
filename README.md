@@ -230,6 +230,10 @@ The program is `build/NAME.TOS` (capitals, at most 8 characters). Text goes thro
 (VT52), keys through the BIOS (cursor keys by their scan codes); `rp_exit` waits for a key before the
 desktop draws over the screen.
 
+`make` also writes `build/NAME.lbl`, made with `nm` before the program is stripped: every function and
+global variable, static ones too, counted from the start of the program. The Retro Workbench's
+inspector reads it (code view, watch list, breakpoints by name).
+
 ## Disk images: `make disk`
 
 ```sh

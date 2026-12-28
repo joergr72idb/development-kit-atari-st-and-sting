@@ -37,8 +37,7 @@ DIR = os.path.join(KIT, "build", "hatari", "mcp")
 SOCK = os.path.join(DIR, "ctl.sock")
 FIFO = os.path.join(DIR, "fifo")
 SHOTS = os.path.join(DIR, "shots")
-MARK = 0x5EA1B0D                        # 'e $5EA1B0D' answers '... $5ea1b0d (hex)'
-MARK_TEXT = f"${MARK:x} (hex)"
+MARK = 0x5EA1000                        # 'e $5EA1001' answers '... $5ea1001 (hex)'
 CONSOLE_MAX = 64 * 1024
 
 
@@ -145,12 +144,21 @@ class Hatari:
             time.sleep(0.03)            # stderr may come a moment after the prompt
             with self.cv:
                 return self.err.strip("\n")
+        # Hatari drops a second command that arrives right behind the first: the mark goes out when the
+        # command's echo is back, and again if it was dropped. A new number each time, so that a
+        # late mark never ends the next answer.
+        self.marks = (getattr(self, "marks", 0) + 1) % 1000
+        mark = f"{MARK + self.marks:x}"
+        end = time.time() + timeout
         self.fifo("hatari-debug " + cmd)
-        self.fifo(f"hatari-debug e ${MARK:x}")
-        self.wait(lambda: MARK_TEXT in self.err or self.stopped, timeout)
+        self.wait(lambda: "> " + cmd in self.err or self.stopped, min(timeout, 2))
+        while time.time() < end and self.alive() and not self.stopped:
+            self.fifo(f"hatari-debug e ${mark}")
+            if self.wait(lambda: f"${mark} (hex)" in self.err or self.stopped, 0.3):
+                break
         with self.cv:
             text = self.err
-        i = text.find(f"> e ${MARK:x}")
+        i = text.find(f"> e ${mark}")
         text = text[:i] if i >= 0 else text
         return re.sub(r"^> .*\n", "", text, flags=re.M).strip("\n")   # the echoed command
 
