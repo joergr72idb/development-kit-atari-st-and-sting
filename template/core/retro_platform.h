@@ -25,6 +25,7 @@
  *   RP_TITLE        the machine for people, at most 15 characters: "COMMODORE 64"
  *   RP_COLS         text columns (32 ZX Spectrum, 40 most, 80 PC)
  *   RP_ROWS         text rows (24 or 25)
+ *   RP_HZ           how often rp_clock() counts in a second (18 PC, 50 or 60 the others)
  *   RP_KEY_NAME     what the key that gives RP_KEY_ENTER is called: "RETURN", "ENTER"
  *   RP_PETSCII      (C64 only) literals are PETSCII
  */
@@ -45,6 +46,22 @@ void rp_exit(void);                 /* back to the machine's own state before th
 void rp_clear(void);                /* clear the screen, cursor top left */
 void rp_print(const char *s);       /* at the cursor; '\n' starts a new line, scrolls at the bottom */
 
+/* ---- text at a fixed place: status lines, menus, simple games ------------------------------------ */
+
+void rp_text(unsigned char row, unsigned char col, const char *s, unsigned char width);
+                                    /* s at row, col (0, 0 = top left), then blanks up to width
+                                       characters; no '\n' in s. What does not fit is cut off, nothing
+                                       scrolls, and rp_print goes on where it was. */
+
+/* ---- time --------------------------------------------------------------------------------------- */
+
+unsigned int rp_clock(void);        /* counts up RP_HZ times a second and starts again at 0 after its
+                                       highest value. Only differences mean something:
+                                           start = rp_clock();
+                                           while ((unsigned int)(rp_clock() - start) < 2 * RP_HZ) ...
+                                       Up to 18 minutes are safe everywhere. Apple II: no timer, it
+                                       counts while the program keeps asking (else it runs slow). */
+
 /* ---- keyboard ---------------------------------------------------------------------------------- */
 
 #define RP_KEY_NONE    0
@@ -59,5 +76,14 @@ void rp_print(const char *s);       /* at the cursor; '\n' starts a new line, sc
 
 unsigned char rp_key(void);         /* the next key typed, or RP_KEY_NONE: no waiting */
 unsigned char rp_wait_key(void);    /* waits for a key; never a joystick move */
+
+/* ---- joystick: what is held right now ------------------------------------------------------------ */
+
+/* The machine's usual joystick port. Where the cursor keys and SPACE are the joystick (QL) or stand
+   in for it (PC, ZX Spectrum: 5 6 7 8 and 0), they are also typed: move with rp_stick or with the
+   keys of rp_key, not with both. The CPC's fire buttons type X and Z. */
+unsigned char rp_stick(void);       /* 0 = centre, or RP_KEY_UP, _DOWN, _LEFT, _RIGHT; a diagonal
+                                       counts as up or down */
+unsigned char rp_fire(void);        /* 1 while fire is held */
 
 #endif
