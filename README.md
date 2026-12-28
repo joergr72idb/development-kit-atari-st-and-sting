@@ -204,6 +204,9 @@ and run `build/slipbridge --tty /dev/ttyUSB0 --baud 19200` on the PC (not tested
 like `STNGTEST.TOS` in the Makefile: STinG is Pure C code (16-bit `int`, may change d2/a2).
 Plan and background: [`docs/sting.md`](docs/sting.md).
 
+**Special solution:** STs in the LAN through a Livingston PortMaster (a terminal server from the 1990s) instead of the
+bridge, with a 720 KB floppy image (STinG + Quest client): [`special/portmaster`](special/portmaster/README.md).
+
 ## A new project: `make new`
 
 ```sh

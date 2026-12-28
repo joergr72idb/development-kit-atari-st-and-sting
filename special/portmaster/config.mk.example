@@ -1,0 +1,15 @@
+# Your network: cp config.mk.example config.mk, then edit (config.mk stays on your computer, not in git)
+
+# the Atari ST: a free address of your LAN, outside the router's DHCP range
+ST_IP      = 192.168.1.201
+# the computer that runs quest_server.py, seen from the LAN
+SERVER     = 192.168.1.10
+PORT       = 6540
+# the player's name in Quest
+NAME       = ATARIST
+# your LAN's DNS server (usually the router)
+NAMESERVER = 192.168.1.1
+# the PortMaster port with the ST's cable
+PM_PORT    = s1
+# only for make run / make shot: this computer's serial adapter, for Hatari
+TTY        = /dev/ttyUSB0
