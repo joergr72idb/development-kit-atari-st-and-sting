@@ -19,6 +19,7 @@ ifeq ($(DEV),)
 $(error the Atari ST kit $(KIT) is neither in $(TOP)/devkits/ nor next to $(TOP): make DEV=/path/to/kit)
 endif
 CC      := $(DEV)/opt/cross/bin/m68k-atari-mintelf-gcc
+OBJDUMP := $(DEV)/opt/cross/bin/m68k-atari-mintelf-objdump
 STRIP   := $(DEV)/opt/cross/bin/m68k-atari-mintelf-strip
 NM      := $(DEV)/opt/cross/bin/m68k-atari-mintelf-nm
 SHOT_MS ?= 12000
@@ -33,7 +34,8 @@ endif
 CORE    := $(wildcard ../../core/*.c)
 HDRS    := $(wildcard ../../core/*.h) platform.h build/network
 PROG    := build/$(shell printf %s '$(NAME)' | tr a-z A-Z | cut -c1-8).TOS
-CFLAGS  := -O2 -Wall -m68000 -I. -I../../core $(NETINC)
+# -g: which C line is where, for the Retro Workbench's inspector (stripped off again: the program is the same without it)
+CFLAGS  := -O2 -g -Wall -m68000 -I. -I../../core $(NETINC)
 
 .PHONY: all run shot disk program clean
 .DELETE_ON_ERROR:
@@ -44,6 +46,7 @@ $(PROG): $(CORE) platform.c $(HDRS)
 	$(CC) $(CFLAGS) -Wl,-Map,build/$(NAME).map -o $@ $(CORE) platform.c $(NET)
 	# every C name, static ones too, before they are stripped: for the Retro Workbench's inspector
 	$(NM) $@ | awk '$$2 ~ /^[TtDdBb]$$/ && $$3 ~ /^[A-Za-z_][A-Za-z0-9_]*$$/ { print "al " $$1 " ._" $$3 }' > build/$(NAME).lbl
+	@python3 -I $(DEV)/tools/clines.py gcc build/$(NAME).lines $(OBJDUMP) $@ $(CORE) platform.c || true
 	$(STRIP) $@
 
 ifneq ($(NETWORK),)
