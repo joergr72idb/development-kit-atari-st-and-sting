@@ -24,10 +24,16 @@ NM      := $(DEV)/opt/cross/bin/m68k-atari-mintelf-nm
 SHOT_MS ?= 12000
 KEYS    ?=
 
+# the network, when a C file in core/ includes rp_net.h
+include ../../core/rp_net.mk
+ifneq ($(NETWORK),)
+NET     := $(DEV)/lib/fujinet/network_sting.c $(DEV)/lib/fujinet/stcall.S
+NETINC  := -I$(DEV)/lib/fujinet -DRP_NET -DRP_NET_SHUTDOWN
+endif
 CORE    := $(wildcard ../../core/*.c)
-HDRS    := $(wildcard ../../core/*.h) platform.h
+HDRS    := $(wildcard ../../core/*.h) platform.h build/network
 PROG    := build/$(shell printf %s '$(NAME)' | tr a-z A-Z | cut -c1-8).TOS
-CFLAGS  := -O2 -Wall -m68000 -I. -I../../core
+CFLAGS  := -O2 -Wall -m68000 -I. -I../../core $(NETINC)
 
 .PHONY: all run shot disk program clean
 .DELETE_ON_ERROR:
@@ -35,17 +41,38 @@ all: $(PROG)
 
 $(PROG): $(CORE) platform.c $(HDRS)
 	mkdir -p build
-	$(CC) $(CFLAGS) -Wl,-Map,build/$(NAME).map -o $@ $(CORE) platform.c
+	$(CC) $(CFLAGS) -Wl,-Map,build/$(NAME).map -o $@ $(CORE) platform.c $(NET)
 	# every C name, static ones too, before they are stripped: for the Retro Workbench's inspector
 	$(NM) $@ | awk '$$2 ~ /^[TtDdBb]$$/ && $$3 ~ /^[A-Za-z_][A-Za-z0-9_]*$$/ { print "al " $$1 " ._" $$3 }' > build/$(NAME).lbl
 	$(STRIP) $@
 
+ifneq ($(NETWORK),)
+# with the network: STinG on drive C and the kit's SLIP bridge on the ST's serial port
+DISK    := build/disk
+LINE    := $(CURDIR)/build/st-serial
+STNET   := STDISK=$(CURDIR)/$(DISK) HATARI_EXTRA="--rs232-in $(LINE) --rs232-out $(LINE)"
+SECONDS ?= $(shell echo $$(( ($(SHOT_MS) + 999) / 1000 )))
+netdisk: $(PROG)
+	$(MAKE) -C $(DEV) --no-print-directory stingdisk slip > /dev/null
+	mkdir -p $(DISK) && cp -r $(DEV)/build/stingdisk/. $(DISK)/ && cp $(PROG) $(DISK)/
+.PHONY: netdisk
+
+run: netdisk
+	@$(DEV)/build/slipbridge --pty $(LINE) > build/bridge.log 2>&1 & bridge=$$!; sleep 1; \
+	 export $(STNET) HATARI_SOUND="--sound 44100" HOME=$(DEV)/build/hatari/home XDG_CONFIG_HOME=$(DEV)/build/hatari/home/.config; \
+	 hatari $$($(DEV)/tools/hatari-opts.sh) --auto 'C:\$(notdir $(PROG))'; kill $$bridge
+
+shot: netdisk
+	@$(DEV)/build/slipbridge --pty $(LINE) -v > build/bridge.log 2>&1 & bridge=$$!; sleep 1; \
+	 $(STNET) $(DEV)/tools/stshot.sh $(notdir $(PROG)) $(SECONDS) $(CURDIR)/build/shot.png "$(KEYS)"; kill $$bridge
+else
 run: $(PROG)
 	HATARI_SOUND="--sound 44100" $(MAKE) -C $(DEV) run PROGRAM=$(CURDIR)/$(PROG)
 
 shot: $(PROG)
 	$(MAKE) -C $(DEV) shot PROGRAM=$(CURDIR)/$(PROG) SHOT_MS=$(SHOT_MS) KEYS='$(KEYS)'
 	mkdir -p build && cp $(DEV)/build/shot.png $(DEV)/build/shot.txt build/
+endif
 
 disk: $(PROG)
 	$(MAKE) -C $(DEV) disk PROGRAM=$(CURDIR)/$(PROG) IMAGE=$(CURDIR)/$(NAME).st

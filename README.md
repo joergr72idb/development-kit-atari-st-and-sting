@@ -226,6 +226,12 @@ writes a small C project that builds, runs and shoots at once:
 - `my-game/platforms/atari-st/` - this machine's layer (`platform.c`, `platform.h`) and a `Makefile` with
   `make`, `make run`, `make shot`, `make disk`, `make clean` and `make program` (prints the program's path).
 
+**The network** is there when a C file in `core/` says `#include "rp_net.h"`: `rp_net_get(host, path, answer, size)` fetches a
+text from a web server; `rp_net_open`, `rp_net_send`, `rp_net_read` and `rp_net_close` are one TCP connection for a protocol
+of your own. The same calls work on all nine machines; the rules are in `core/rp_net.h`. Without that line the
+program stays as small as before. Here it uses STinG (`tools/setup-linux.sh sting`, `tools/setup-macos.sh sting`) with `lib/fujinet/`; in Hatari this computer is `10.0.2.2`.
+Plain HTTP only. The network code is GPL-3, so a program that you pass on with it has to be GPL-3 too.
+
 `core/` is the same in every kit with `make new`. Run `make new DIR=../my-game` in another kit (e.g.
 `development-kit-amiga-and-fujinet`) and `platforms/amiga/` joins the project around the same core; files
 already in `core/` are kept (only a `retro_platform.h` from an older kit that you did not change is
@@ -290,7 +296,7 @@ hardware fact, and to name book and page; without the folder it says so instead 
 ## Licence
 
 The kit's own files: MIT (see `LICENSE`), except `sting/slip.c` (GPL-2.0 or later, it follows TheHulk's
-`CART_NET.STX`). The tools it downloads keep their own licences (GCC and binutils GPL, EmuTOS GPL,
+`CART_NET.STX`) and `lib/fujinet/` (GPL-3.0). The tools it downloads keep their own licences (GCC and binutils GPL, EmuTOS GPL,
 mintlib/gemlib/libcmini see their sources). **STinG** is freeware by Peter Rottengatter and Ronald
 Andersson ("released as FREEWARE for use and distribution, but not as Public Domain"), TCP.STX 01.41 by
 Christian Zietz: it is not part of this repository - `tools/setup-linux.sh sting` downloads it from
