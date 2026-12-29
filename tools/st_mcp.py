@@ -351,7 +351,32 @@ class Session:
                     break
         return "\n".join(lines)
 
-    def t_breakpoint(self, action="list", addr=None, condition=None, once=False, index=None):
+    def address(self, a):
+        """an address as a number; what is no plain number, Hatari evaluates"""
+        a = str(a).strip()
+        for pattern, base in ((r"(?:\$|0[xX])([0-9a-fA-F]+)", 16), (r"#?([0-9]+)", 10)):
+            m = re.fullmatch(pattern, a)
+            if m:
+                return int(m[1], base)
+        m = re.search(r"\$([0-9a-fA-F]+)", self.debug("e " + addr_expr(a).strip('"')))
+        if not m:
+            raise Error(f"unknown address {a!r}")
+        return int(m[1], 16)
+
+    def watch_expr(self, watch, size):
+        """Hatari's condition for a value in memory that changes (the same value on both sides of "!"). Without a
+        size 4 bytes, an int of GCC, at an odd address 1. Hatari takes no reads, and no symbols in ( )."""
+        m = re.match(r"\s*(?:(read|write|access)\s*:)?\s*(.+?)\s*$", str(watch), re.I)
+        if not m or (m[1] or "write").lower() != "write":
+            raise Error("the ST stops only when a value in memory changes, not when it is read: watch write:ADDR")
+        a = self.address(m[2])
+        n = int(size) if size is not None else 1 if a & 1 else 4
+        if n not in (1, 2, 4) or (n > 1 and a & 1):
+            raise Error("size: 1, 2 or 4 bytes, at an odd address only 1")
+        v = f"(${a:x}).{ {1: 'b', 2: 'w', 4: 'l'}[n] }"
+        return f"{v} ! {v}"
+
+    def t_breakpoint(self, action="list", addr=None, condition=None, once=False, index=None, watch=None, size=None):
         if action == "list":
             return self.debug("b")
         if action == "clear":
@@ -364,10 +389,12 @@ class Session:
             conds = []
             if addr is not None:
                 conds.append(f"pc = {addr_expr(addr)}")
+            if watch is not None:
+                conds.append(self.watch_expr(watch, size))
             if condition:
                 conds.append(condition)
             if not conds:
-                raise Error("add needs addr and/or condition")
+                raise Error("add needs addr, watch and/or condition")
             out = self.debug("b " + " && ".join(conds) + (" :once" if once else ""))
             return out + "\n\n" + self.debug("b")
         raise Error("action: add, remove, clear or list")
@@ -488,9 +515,11 @@ TOOLS = [
     ("breakpoint", "Add/remove/clear/list breakpoints. add: addr and/or condition in Hatari's syntax, "
      "checked at every instruction: 'd0 = 1', 'a0 > $10000', '(a0).w = $4e75', '($44c).b = 0' - "
      "memory in ( ) takes a register or number, no arithmetic; a quoted \"expression\" is evaluated "
-     "once when the breakpoint is set. once = remove after the first hit.",
+     "once when the breakpoint is set. once = remove after the first hit. watch: write:ADDR stops after an "
+     "instruction has changed the value there (size 1, 2 or 4 bytes, default 4, at an odd address 1).",
      {"action": {"type": "string", "enum": ["add", "remove", "clear", "list"]}, "addr": ADDR,
-      "condition": {"type": "string"}, "once": {"type": "boolean"},
+      "condition": {"type": "string"}, "once": {"type": "boolean"}, "watch": {"type": "string", "description": "write:ADDR"},
+      "size": {"type": "integer"},
       "index": {"type": "integer", "description": "for remove: the number from list"}}, ["action"]),
     ("wait_for_stop", "Wait until a breakpoint stops the ST.", {"timeout_ms": {"type": "integer"}}),
     ("continue", "Let the stopped ST run on.", {}),
