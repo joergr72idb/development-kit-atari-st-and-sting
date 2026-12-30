@@ -22,6 +22,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)            # python3 -I leaves this folder out, and st_mcp.py needs st_chips.py
 spec = importlib.util.spec_from_file_location("st_mcp", os.path.join(HERE, "st_mcp.py"))
 st_mcp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(st_mcp)
