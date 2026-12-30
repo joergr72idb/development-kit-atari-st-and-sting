@@ -139,7 +139,8 @@ tools.
 |---|---|
 | `screen_text`, `console_log`, `screenshot`, `type_text`, `press_key`, `wait`, `reset`, `quit` | the ST as a user sees it. Text: what TOS programs write to the console (Hatari's `--conout 2`), rebuilt as a screen; GEM and graphics: `screenshot` |
 | `registers`, `read_memory`, `write_memory`, `disassemble` | addresses as `$FC0000`, `0xFC0000`, a symbol (`main`) or an expression (`(a7+4)`, `TEXT+$110`) |
-| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | Hatari's conditional breakpoints (`d0 = 1`, `(a0).w = $4e75`); `watch`: `write:ADDR` stops after the value there has changed (4 bytes, or `size` 1, 2); `step` over=true steps over `bsr`/`jsr` |
+| `chips`, `set_register` | what is in the video registers and the palette, the YM2149 and the MFP, with its meaning, also the timers' start values, which an ST does not give back; another value in a register, a flag or the program counter, while stopped |
+| `breakpoint`, `wait_for_stop`, `continue`, `pause`, `step` | Hatari's conditional breakpoints (`d0 = 1`, `(a0).w = $4e75`); `watch`: `write:ADDR` stops after the value there has changed (4 bytes, or `size` 1, 2), `write:R7` or `write:R0-R1` at a register of the sound chip; `step` over=true steps over `bsr`/`jsr` |
 | `start_program`, `load_symbols` | restart the program (warm reset), stop at its first instruction, load its names, run to `main` |
 | `debug` | any command of Hatari's debugger (`info gemdos`, `info basepage`, `symbols name ...`, `e ...`) |
 

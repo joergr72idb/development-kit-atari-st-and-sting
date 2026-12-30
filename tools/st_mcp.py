@@ -19,6 +19,8 @@ import subprocess
 import sys
 import time
 
+import st_chips
+
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(KIT, "build", "hatari", "mcp")
 SOCK = os.path.join(DIR, "ctl.sock")
@@ -170,6 +172,7 @@ class Session:
         self.f = None
         self.syms = []                  # (address, name), code symbols, sorted
         self.sym_file = None
+        self.watched = {}               # a watch as Hatari shows it, without spaces: what a stop there means
 
     # ---- st_ctl.py -------------------------------------------------------------------------
 
@@ -219,6 +222,10 @@ class Session:
             return best[1] + (f"+${a - best[0]:x}" if a != best[0] else "")
         return ""
 
+    @staticmethod
+    def plain(condition):
+        return re.sub(r"\s", "", condition).lower()
+
     def stop_report(self, st):
         out = {"state": st["state"]}
         if st["state"] == "stopped":
@@ -226,9 +233,13 @@ class Session:
             out["pc"] = f"${pc:06X}"
             if self.label(pc):
                 out["at"] = self.label(pc)
-            lines = [l for l in st.get("stop", "").splitlines() if re.match(r"[0-9A-F]{8} ", l)]
+            lines = [l for l in st.get("stop", "").splitlines() if re.match(r"[0-9A-Fa-f]{8} ", l)]
             if lines:
                 out["instruction"] = lines[-1]
+            hit = [self.plain(c) for c in re.findall(r"condition\(s\) matched \d+ times\.\s*\n\s*(.+)", st.get("stop", ""))]
+            texts = [text for w, text in self.watched.items() if w in hit]
+            if texts:                       # both of a sound register's: selected and written by one instruction
+                out["watch"] = f"{texts[-1]}, by the instruction before ${pc:06X}"
         return out
 
     # ---- tools -------------------------------------------------------------------------------
@@ -363,18 +374,25 @@ class Session:
             raise Error(f"unknown address {a!r}")
         return int(m[1], 16)
 
-    def watch_expr(self, watch, size):
-        """Hatari's condition for a value in memory that changes (the same value on both sides of "!"). Without a
-        size 4 bytes, an int of GCC, at an odd address 1. Hatari takes no reads, and no symbols in ( )."""
+    def watch_exprs(self, watch, size):
+        """Hatari's conditions for a value in memory that changes (the same value on both sides of "!"). Without a size 4 bytes, an
+        int of GCC, at an odd address and in the chips 1, a colour 2. Hatari takes no reads, and no symbols in ( )."""
         m = re.match(r"\s*(?:(read|write|access)\s*:)?\s*(.+?)\s*$", str(watch), re.I)
         if not m or (m[1] or "write").lower() != "write":
             raise Error("the ST stops only when a value in memory changes, not when it is read: watch write:ADDR")
-        a = self.address(m[2])
-        n = int(size) if size is not None else 1 if a & 1 else 4
-        if n not in (1, 2, 4) or (n > 1 and a & 1):
+        n = int(size) if size is not None else None
+        if n not in (None, 1, 2, 4):
             raise Error("size: 1, 2 or 4 bytes, at an odd address only 1")
-        v = f"(${a:x}).{ {1: 'b', 2: 'w', 4: 'l'}[n] }"
-        return f"{v} ! {v}"
+        ends = re.fullmatch(r"(\S+?)-(\$[0-9A-Fa-f]+|[Rr]\d+)", m[2])
+        ends = [ends[1], ends[2]] if ends else [m[2], None]
+        if not re.fullmatch(r"[Rr]\d+", ends[0]):
+            ends = [e and self.address(e) & 0xFFFFFF for e in ends]
+            if n and n > 1 and ends[0] & 1:
+                raise Error("size: 1, 2 or 4 bytes, at an odd address only 1")
+        try:
+            return st_chips.watches(*ends, n)
+        except ValueError as e:
+            raise Error(str(e))
 
     def t_breakpoint(self, action="list", addr=None, condition=None, once=False, index=None, watch=None, size=None):
         if action == "list":
@@ -386,17 +404,23 @@ class Session:
                 raise Error("remove needs index (from list)")
             return self.debug(f"b {int(index)}")
         if action == "add":
-            conds = []
+            conds, watched = [], [("", "")]
             if addr is not None:
                 conds.append(f"pc = {addr_expr(addr)}")
             if watch is not None:
-                conds.append(self.watch_expr(watch, size))
+                watched = self.watch_exprs(watch, size)
             if condition:
                 conds.append(condition)
-            if not conds:
+            if not conds and watch is None:
                 raise Error("add needs addr, watch and/or condition")
-            out = self.debug("b " + " && ".join(conds) + (" :once" if once else ""))
-            return out + "\n\n" + self.debug("b")
+            # several: while the ST runs, the first could stop it, and the others would wait in the FIFO until the next continue
+            hold = len(watched) > 1 and self.ctl(op="status")["state"] == "running" and self.ctl(op="pause")["state"] == "stopped"
+            out = "\n".join(self.debug("b " + " && ".join([c for c in [w] if c] + conds) + (" :once" if once else "")) for w, _ in watched)
+            self.watched.update({self.plain(w): text for w, text in watched if text})
+            out += "\n\n" + self.debug("b")
+            if hold:
+                self.ctl(op="resume", cmd="c", wait=0)
+            return out
         raise Error("action: add, remove, clear or list")
 
     def t_wait_for_stop(self, timeout_ms=5000):
@@ -477,6 +501,36 @@ class Session:
             raise Error("use continue / step / quit for that")
         return self.debug(command, 30) or "(no output)"
 
+    SETTABLE = [f"{b}{i}" for b in "da" for i in range(8)] + ["pc", "sr"]
+    FLAGS = {"C": 0, "V": 1, "Z": 2, "N": 3, "X": 4}
+
+    def t_set_register(self, name, value):
+        n = str(name).lower()
+        flag = self.FLAGS.get(n.upper())
+        if flag is None and n not in self.SETTABLE:
+            raise Error(f"registers: {', '.join(self.SETTABLE)}, flags: {', '.join(self.FLAGS)}")
+        if self.ctl(op="status")["state"] != "stopped":
+            raise Error("the ST is running: pause first (or set a breakpoint)")
+        v = self.address(value)
+        if flag is not None:
+            if v not in (0, 1):
+                raise Error("a flag is 0 or 1")
+            sr = int(json.loads(self.t_registers())["SR"], 16)
+            n, v = "sr", sr & ~(1 << flag) | v << flag
+        elif v > (0xFFFF if n == "sr" else 0xFFFFFFFF):
+            raise Error(f"{n} takes {'16' if n == 'sr' else '32'} bits")
+        elif n == "pc" and v & 1:
+            raise Error("pc: an instruction has an even address")
+        out = self.debug(f"r {n}=${v:x}")
+        got = json.loads(self.t_registers())
+        if int(got[n.upper()], 16) != v:
+            raise Error(f"Hatari did not take it: {out}")
+        return json.dumps(got, indent=1)
+
+    def t_chips(self):
+        state = self.ctl(op="status")["state"]
+        return json.dumps({"state": state, "chips": st_chips.chips(self.debug)})
+
     def t_reset(self, cold=False):
         self.need_running()
         self.ctl(op="console", clear=True)
@@ -508,6 +562,11 @@ TOOLS = [
     ("wait", "Let the ST run for some real time (Hatari runs at the speed of a real ST).",
      {"ms": {"type": "integer", "description": "milliseconds, up to 60000 (1000)"}}),
     ("registers", "The 68000 registers (D0-D7, A0-A7, USP/ISP, SR, PC) and the next instruction.", {}),
+    ("set_register", "Set a register or a flag (0 or 1) while stopped. With pc the program goes on somewhere else, e.g. behind an "
+     "instruction to leave it out once; the stack stays as it is.",
+     {"name": {"type": "string", "enum": Session.SETTABLE + list(Session.FLAGS)}, "value": ADDR}, ["name", "value"]),
+    ("chips", "What is in the video registers and the palette, the YM2149 and the MFP, with its meaning (JSON); the MFP timers' start "
+     "values too, which an ST does not give back. Nothing is read through the bus.", {}),
     ("read_memory", "A hex dump.", {"addr": ADDR, "length": {"type": "integer", "description": "bytes (64)"}}, ["addr"]),
     ("write_memory", "Write bytes.", {"addr": ADDR, "data": {"type": "string", "description": "hex, e.g. '4e71 4e71'"}}, ["addr", "data"]),
     ("disassemble", "Disassemble from an address (default the PC), with symbol names.",
@@ -516,7 +575,8 @@ TOOLS = [
      "checked at every instruction: 'd0 = 1', 'a0 > $10000', '(a0).w = $4e75', '($44c).b = 0' - "
      "memory in ( ) takes a register or number, no arithmetic; a quoted \"expression\" is evaluated "
      "once when the breakpoint is set. once = remove after the first hit. watch: write:ADDR stops after an "
-     "instruction has changed the value there (size 1, 2 or 4 bytes, default 4, at an odd address 1).",
+     "instruction has changed the value there (size 1, 2 or 4 bytes, default 4, at an odd address and in the chips 1, a colour 2; "
+     "or write:FIRST-LAST). write:R8 (R0 to R15) = a register of the sound chip: it stops when the register is selected and when it is written.",
      {"action": {"type": "string", "enum": ["add", "remove", "clear", "list"]}, "addr": ADDR,
       "condition": {"type": "string"}, "once": {"type": "boolean"}, "watch": {"type": "string", "description": "write:ADDR"},
       "size": {"type": "integer"},

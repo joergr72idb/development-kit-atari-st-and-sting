@@ -64,6 +64,11 @@ Toolchain only - real programs live in their own project folders and point to th
   "expression" is evaluated once when set.
 - `breakpoint` watch `write:ADDR` (2026-12-29) = the form of the Atari XL and C64 kits, for the workbench's inspector: Hatari's `(ADDR).l ! (ADDR).l`,
   which stops after the value has changed; no reads. 4 bytes by default: GCC's int is big-endian, its low byte is the last one.
+- `chips`, `set_register` (2026-12-30): tools/st_chips.py reads Hatari's `info ym`, `info mfp`, `info video` and `m $ff8200`/`$ff8240` (Hatari's own memory, no bus read, no patch).
+  The MFP's timer data there is the start value. `r d0=$..`, also `sr` and `pc`, works while stopped. Watches in the chips: 1 byte, a colour 2. The sound chip (R0-R15) needs two conditions a
+  register: `($ff8800).b` becomes n, and `($ff8802).b` changes while it is n, in this order: Hatari compares with the value it last saw at that part. Several conditions are set with the
+  ST paused (else the first stops it and the rest waits in the FIFO until the next continue: 3 of 40). `watch` in a stop's answer comes from "condition(s) matched". Test: the workbench's
+  `RWB_INSPECT=chips_st tools/itest.sh`. Machine `st` only: no STE registers.
 - `retrokit.json` (2026-12-17) describes the kit for tools that drive several kits (format 0.1, see README):
   keep it in step when targets, variables, ports, outputs, key commands or the MCP server change.
 - Hatari's `r` prints the PC line in lower-case hex: `registers` missed `PC` until 2026-12-28.
