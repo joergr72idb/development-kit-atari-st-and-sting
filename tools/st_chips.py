@@ -152,7 +152,7 @@ def watches(first, last=None, size=None):
     out = []
     for a, k in parts:
         v = f"(${a:x}).{ {1: 'b', 2: 'w', 4: 'l'}[k] }"
-        out.append((f"{v} ! {v}", f"${a:06X} is written" if a >= 0xFF8000 else ""))
+        out.append((f"{v} ! {v}", f"${a:06X} {'is written' if a >= 0xFF8000 else 'has changed'}"))
     return out
 
 

@@ -19,7 +19,7 @@ Requests and answers are one line of JSON each:
   {"op": "wait_stop", "timeout": ms}     until a breakpoint stops the ST
   {"op": "fifo", "cmd": "hatari-event keypress 28"}   a FIFO command (only while running)
   {"op": "screenshot"}                   PNG, answer "path"
-  {"op": "console", "clear": false}      the console text so far
+  {"op": "console", "clear": false}      the console text so far; "set": another one, for a restored ST
   {"op": "quit"}
 When the client goes, its breakpoints are removed and a stopped ST runs on.
 """
@@ -61,7 +61,7 @@ class Hatari:
         if prg and prg != "-":
             cmd += ["--auto", "C:\\" + prg]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, env=env)
+                                  stderr=subprocess.PIPE, env=env, cwd=KIT)
         self.cv = threading.Condition()
         self.out = ""                   # stdout since the last resume (console text and prompts)
         self.err = ""                   # stderr since the last request (debugger answers)
@@ -255,6 +255,8 @@ def handle(h, req):
             text = h.console
             if req.get("clear"):
                 h.console = ""
+            if "set" in req:            # a restored ST: the text that was on its screen
+                h.console = str(req["set"])[-CONSOLE_MAX:]
         return {"ok": True, "text": text}
     if op == "quit":
         h.quit()

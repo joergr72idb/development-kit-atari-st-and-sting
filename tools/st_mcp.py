@@ -10,6 +10,7 @@ Addresses: $FC0000, 0xFC0000, 16515072, a symbol (main, after load_symbols or fr
 or a Hatari expression such as "a7+4" or "TEXT+$110".
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -141,6 +142,8 @@ class Vt52:
             if c == "\r":
                 self.x = 0
             elif c == "\n":
+                if i < 2 or text[i - 2] != "\r":       # Hatari writes ESC Y as a line break and blanks up to the column; the row is lost
+                    self.x = 0
                 if self.y == self.rows - 1:
                     self.scroll()
                 else:
@@ -239,7 +242,8 @@ class Session:
             hit = [self.plain(c) for c in re.findall(r"condition\(s\) matched \d+ times\.\s*\n\s*(.+)", st.get("stop", ""))]
             texts = [text for w, text in self.watched.items() if w in hit]
             if texts:                       # both of a sound register's: selected and written by one instruction
-                out["watch"] = f"{texts[-1]}, by the instruction before ${pc:06X}"
+                by = re.findall(r"^([0-9a-f]{8}) ", self.debug("history 1"), re.M)      # what ran last; t_breakpoint switched it on
+                out["watch"] = f"{texts[-1]}, by the instruction " + (f"at ${int(by[-1], 16):06X}" if by else f"before ${pc:06X}")
         return out
 
     # ---- tools -------------------------------------------------------------------------------
@@ -339,8 +343,138 @@ class Session:
         return json.dumps(regs, indent=1)
 
     def t_read_memory(self, addr, length=64):
-        length = max(1, min(int(length), 4096))
-        return self.debug(f"m {addr_expr(addr)} {length}")
+        length = max(1, min(int(length), 65536))
+        if length <= 4096:
+            return self.debug(f"m {addr_expr(addr)} {length}")
+        a, tmp = self.address(addr) & 0xFFFFFF, self.scratch("memory.bin")
+        self.debug(f"savebin {tmp} ${a:x} {length}")             # Hatari's own list of so much takes much longer
+        try:
+            with open(os.path.join(KIT, tmp), "rb") as f:
+                d = f.read()
+            os.unlink(os.path.join(KIT, tmp))
+        except OSError:
+            d = b""
+        if len(d) != length:
+            raise Error(f"${a:X}: not {length} bytes of memory there")
+        return "\n".join(f"{a + i:08X}: {d[i:i + 16].hex(' '):<47}   " + "".join(chr(b) if 32 <= b < 127 else "." for b in d[i:i + 16])
+                         for i in range(0, length, 16))
+
+    # ---- freeze and restore --------------------------------------------------------------------
+    # Hatari's debugger saves and loads its state, with three habits: it asks before it overwrites a file (nobody answers), its
+    # load drops the breakpoints, and it takes effect when the ST runs on: one instruction is executed before the debugger can
+    # stop it again. For that one the frozen ST gets a jump to its real pc, with the interrupts off; restore takes both back.
+    # The file: a line of JSON (what the jump covers, the console's text), Hatari's state, its checksum.
+    WHOLE = b"RETROWORKBENCH-ST-STATE 1\n"
+    JUMP = 0x10000                      # any RAM from $800 on (below, a bus error in user mode): what is there comes back
+
+    @staticmethod
+    def scratch(name):
+        """a file for the debugger, relative to the kit (Hatari's folder): its commands take no blanks"""
+        path = os.path.join("build", "hatari", "mcp", name)
+        if os.path.exists(os.path.join(KIT, path)):
+            os.unlink(os.path.join(KIT, path))
+        return path
+
+    def state_file(self, path):
+        path = os.path.abspath(os.path.expanduser(str(path))) if path else os.path.join(DIR, "freeze.ststate")
+        if not os.path.isdir(os.path.dirname(path)):
+            raise Error(f"the folder {os.path.dirname(path)} does not exist")
+        if os.path.isdir(path):
+            raise Error(f"{path} is a folder")
+        return path
+
+    def standing(self, do):
+        """do() while the ST stands still; it runs on afterwards if it did before"""
+        ran = self.ctl(op="status")["state"] == "running"
+        if ran and self.ctl(op="pause")["state"] != "stopped":
+            raise Error("the ST did not stop")
+        try:
+            do()
+        finally:
+            if ran:
+                self.ctl(op="resume", cmd="c", wait=0)
+        return self.stop_report(self.ctl(op="status"))
+
+    def poke(self, a, data):
+        self.debug(f"w ${a:x} " + " ".join(f"${b:02x}" for b in data))
+
+    def peek(self, a, n):
+        got = re.findall(r"^[0-9A-Fa-f]{8}: ((?:[0-9a-f]{2} ?)+)", self.debug(f"m ${a:x} {n}"), re.M)
+        return bytes.fromhex("".join(got))[:n]
+
+    def t_freeze(self, path=None):
+        path, tmp = self.state_file(path), self.scratch("save.sav")
+        head = {"console": self.ctl(op="console")["text"]}
+
+        def save():
+            text = self.debug("r")
+            regs = json.loads(self.t_registers())
+            if re.search(r"\bSTP=1", text):                 # in a STOP: the one instruction only waits on
+                self.debug(f"statesave {tmp}", timeout=20)
+                return
+            pc, sr, old = int(regs["PC"], 16), int(regs["SR"], 16), self.peek(self.JUMP, 6)
+            head.update(pc=pc, sr=sr, old=old.hex())
+            try:
+                self.poke(self.JUMP, b"\x4e\xf9" + pc.to_bytes(4, "big"))
+                self.debug(f"r sr=${sr | 0x700:x}")
+                self.debug(f"r pc=${self.JUMP:x}")
+                self.debug(f"statesave {tmp}", timeout=20)
+            finally:
+                self.back(pc, sr, old)
+        st = self.standing(save)
+        try:
+            with open(os.path.join(KIT, tmp), "rb") as f:
+                d = f.read()
+            os.unlink(os.path.join(KIT, tmp))
+        except OSError:
+            d = b""
+        if len(d) < 10000:
+            raise Error("Hatari could not save its state")
+        d = self.WHOLE + json.dumps(head).encode() + b"\n" + d
+        with open(path + ".tmp", "wb") as f:
+            f.write(d + hashlib.sha256(d).digest())
+        os.replace(path + ".tmp", path)
+        return json.dumps(dict(st, saved=path, bytes=os.path.getsize(path)))
+
+    def back(self, pc, sr, old):
+        """takes the jump back: the memory, the interrupts, the pc"""
+        self.poke(self.JUMP, old)
+        self.debug(f"r sr=${sr:x}")
+        self.debug(f"r pc=${pc:x}")
+
+    def t_restore(self, path=None):
+        path, tmp = self.state_file(path), self.scratch("load.sav")
+        try:
+            with open(path, "rb") as f:
+                d = f.read()
+        except OSError:
+            raise Error(f"{path} is no file: freeze first")
+        if not d.startswith(self.WHOLE) or hashlib.sha256(d[:-32]).digest() != d[-32:]:
+            raise Error(f"{path} is no whole state file of this kit's ST")
+        line, state = d[len(self.WHOLE):-32].split(b"\n", 1)
+        head = json.loads(line)
+        with open(os.path.join(KIT, tmp), "wb") as f:
+            f.write(state)
+
+        def load():
+            breaks = re.findall(r"^\s*\d+:\s*(\S.*?)\s*$", self.debug("b"), re.M)
+            self.debug("b all")
+            self.debug(f"stateload {tmp}", timeout=20)
+            self.ctl(op="resume", cmd="c 1", wait=5)
+            if self.ctl(op="status")["state"] != "stopped":
+                raise Error("Hatari did not take the state")
+            if "pc" in head:
+                if self.address("pc") != head["pc"]:
+                    raise Error(f"Hatari did not take the state: the ST stands at ${self.address('pc'):X}, not at ${head['pc']:X}")
+                self.back(head["pc"], head["sr"], bytes.fromhex(head["old"]))
+            for b in breaks:
+                self.debug("b " + b)
+        try:
+            st = self.standing(load)
+        finally:
+            os.unlink(os.path.join(KIT, tmp))
+        self.ctl(op="console", set=head["console"])
+        return json.dumps(dict(st, restored=path))
 
     def t_write_memory(self, addr, data):
         bs = bytes.fromhex(data.replace(" ", ""))
@@ -409,6 +543,7 @@ class Session:
                 conds.append(f"pc = {addr_expr(addr)}")
             if watch is not None:
                 watched = self.watch_exprs(watch, size)
+                self.debug("history cpu")
             if condition:
                 conds.append(condition)
             if not conds and watch is None:
@@ -567,8 +702,12 @@ TOOLS = [
      {"name": {"type": "string", "enum": Session.SETTABLE + list(Session.FLAGS)}, "value": ADDR}, ["name", "value"]),
     ("chips", "What is in the video registers and the palette, the YM2149 and the MFP, with its meaning (JSON); the MFP timers' start "
      "values too, which an ST does not give back. Nothing is read through the bus.", {}),
-    ("read_memory", "A hex dump.", {"addr": ADDR, "length": {"type": "integer", "description": "bytes (64)"}}, ["addr"]),
+    ("read_memory", "A hex dump.", {"addr": ADDR, "length": {"type": "integer", "description": "bytes (64), at most 65536"}}, ["addr"]),
     ("write_memory", "Write bytes.", {"addr": ADDR, "data": {"type": "string", "description": "hex, e.g. '4e71 4e71'"}}, ["addr", "data"]),
+    ("freeze", "Save the whole ST in a file: memory, registers, chips, the picture's position. It stays running or stopped as it is. "
+     "Not in it: the files on drive C.", {"path": {"type": "string", "description": "full path (default: the kit's build/hatari/mcp/freeze.ststate)"}}),
+    ("restore", "Bring back what freeze saved, also in a Hatari started later. Breakpoints stay as they are now.",
+     {"path": {"type": "string", "description": "the file freeze wrote"}}),
     ("disassemble", "Disassemble from an address (default the PC), with symbol names.",
      {"addr": ADDR, "count": {"type": "integer", "description": "instructions (12)"}}),
     ("breakpoint", "Add/remove/clear/list breakpoints. add: addr and/or condition in Hatari's syntax, "

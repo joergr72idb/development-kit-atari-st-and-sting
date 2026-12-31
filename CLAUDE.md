@@ -87,6 +87,10 @@ Toolchain only - real programs live in their own project folders and point to th
   fails ("Could not initialize OpenGL / GLES library") and stshot.sh hangs writing to the fifo.
 
 - `make new` network (2026-12-29): `core/rp_net.h/.c/.mk`; `rp_net.mk` sets NETWORK when a core file includes rp_net.h and rewrites `build/network` when that changes. Test: the workbench's `platform/test/net.c` as core/main.c with `net_server.py`.
+- `freeze`/`restore` (2026-12-31): Hatari's debugger `statesave`/`stateload` in a file of our own (mark, JSON line, sha256). `statesave` asks before it
+  overwrites and then hangs: always a fresh file name. `stateload` drops the breakpoints (put back) and runs ONE instruction: frozen with a `JMP pc` at $10000
+  (below $800 only supervisor mode may read) and interrupts masked, `back()` undoes it. A watch's stop names the instruction (`history`). `read_memory` up to 64 KB.
+  Test: the workbench's `RWB_INSPECT=investigate_st` and `freeze_st tools/itest.sh`.
 
 ## Reference library (local, never in git)
 
