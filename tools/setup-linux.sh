@@ -31,6 +31,8 @@ FDLIBM=fdlibm-20240425-mintelf-dev.tar.xz
 GEMLIB=gemlib-0.44.0-mintelf-20240425-dev.tar.xz
 LIBCMINI_REV=d4f4e0e             # master 2026-11-17: the tag v0.54 fails with GCC 13 (isblank)
 EMUTOS_VER=1.4
+EMUTOS_TAG=VERSION_1_4           # only when the download fails: the same version's source on GitHub
+EMUTOS_REV=978e37569bff95841e42675d11fcc6799aad8483
 # STinG 1.26 (freeware, Peter Rottengatter / Ronald Andersson; TCP.STX 01.41 Christian Zietz), as
 # TheHulk's repository has it unpacked - pinned commit + checksums. The serial port driver is the
 # kit's own sting/slip.c (SERIAL.STX needs Bconmap, which TOS 1 and EmuTOS 192k do not have).
@@ -46,12 +48,22 @@ apt_need() {  # no sudo from here - print the apt line and stop
     [ -z "$missing" ] || { echo "missing packages:$missing"; echo "  sudo apt install$missing"; exit 1; }
 }
 step() { echo "==> $1 (log: build/logs/$2.log)"; }
-fetch() {  # fetch <url> <file>: once, into src/dl
-    [ -s "$DL/$2" ] || { curl -sfL -o "$DL/$2.part" "$1" && mv -f "$DL/$2.part" "$DL/$2"; } || true
-    [ -s "$DL/$2" ] || { echo "download failed: $1"; exit 1; }
+try_fetch() {  # try_fetch <url> <file>: once, into src/dl; three attempts, a server can be away for a moment
+    for n in 1 2 3; do
+        [ ! -s "$DL/$2" ] || return 0
+        [ $n = 1 ] || { echo "no answer, trying again in 10 seconds: $2"; sleep 10; }
+        # given up after 30 seconds without a connection or a minute with next to nothing coming in
+        if curl -sfL --connect-timeout 30 -Y 1000 -y 60 -o "$DL/$2.part" "$1" && [ -s "$DL/$2.part" ]; then
+            mv -f "$DL/$2.part" "$DL/$2"
+        else
+            rm -f "$DL/$2.part"
+        fi
+    done
+    [ -s "$DL/$2" ]
 }
+fetch() { try_fetch "$1" "$2" || { echo "download failed: $1"; exit 1; }; }
 clone() {  # clone <github repo> <dir> <branch> <commit>: shallow (the repositories are big), at exactly that commit
-    [ -d "$SRC/$2/.git" ] || git clone -q --depth 1 --branch "$3" "https://github.com/$1.git" "$SRC/$2"
+    [ -d "$SRC/$2/.git" ] || git -c advice.detachedHead=false clone -q --depth 1 --branch "$3" "https://github.com/$1.git" "$SRC/$2"
     [ "$(git -C "$SRC/$2" rev-parse HEAD)" = "$4" ] && return
     git -C "$SRC/$2" fetch -q --depth 1 origin "$4" && git -C "$SRC/$2" checkout -q "$4"
 }
@@ -111,11 +123,25 @@ build_libcmini() {  # small libc for small TOS programs (make LIBC=cmini): ~10 K
 build_emutos() {    # free TOS (GPL): the ST's operating system in Hatari, no Atari ROM needed
     step emutos emutos
     f=emutos-192k-$EMUTOS_VER.zip
-    fetch "https://sourceforge.net/projects/emutos/files/emutos/$EMUTOS_VER/$f/download" "$f"
     rm -rf "$OPT/emutos" && mkdir -p "$OPT/emutos"
-    unzip -q -o "$DL/$f" -d "$OPT/emutos" >"$LOG/emutos.log" 2>&1
-    mv "$OPT/emutos/emutos-192k-$EMUTOS_VER"/* "$OPT/emutos/" && rmdir "$OPT/emutos/emutos-192k-$EMUTOS_VER"
+    if try_fetch "https://sourceforge.net/projects/emutos/files/emutos/$EMUTOS_VER/$f/download" "$f" &&
+       unzip -q -o "$DL/$f" -d "$OPT/emutos" >"$LOG/emutos.log" 2>&1; then
+        mv "$OPT/emutos/emutos-192k-$EMUTOS_VER"/* "$OPT/emutos/" && rmdir "$OPT/emutos/emutos-192k-$EMUTOS_VER"
+    else
+        rm -rf "$DL/$f" "$OPT/emutos"     # whatever came was not the ZIP
+        emutos_from_source
+    fi
     ls "$OPT/emutos/etos192uk.img"
+}
+emutos_from_source() {  # SourceForge does not answer: EmuTOS built with the kit's own compiler (15 seconds)
+    echo "EmuTOS cannot be downloaded from SourceForge: building it from its source on GitHub"
+    [ -x "$X/bin/$TARGET-gcc" ] || { echo "that needs the compiler first: tools/$(basename "$0") gcc"; exit 1; }
+    clone emutos/emutos emutos "$EMUTOS_TAG" "$EMUTOS_REV" || { echo "download failed: https://github.com/emutos/emutos"; exit 1; }
+    ( cd "$SRC/emutos" && PATH="$X/bin:$PATH" && export PATH && make clean &&
+        make ELF=1 TOOLCHAIN_PREFIX=$TARGET- UNIQUE=uk 192 ) >"$LOG/emutos.log" 2>&1 ||
+        { echo "EmuTOS could not be built: see build/logs/emutos.log"; exit 1; }
+    mkdir -p "$OPT/emutos"
+    cp "$SRC/emutos/doc/license.txt" "$SRC/emutos/etos192uk.img" "$OPT/emutos/"
 }
 
 build_sting() {     # STinG's binaries for drive C (make stingdisk); 68000 code, never run on this computer

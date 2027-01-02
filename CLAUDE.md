@@ -26,7 +26,9 @@ Toolchain only - real programs live in their own project folders and point to th
   SECONDS/2 - at 5 s they arrive before HELLO runs, old behaviour). joy = cursor keys, fire Space (no FIFO
   joystick). Tested with a Crawcin scan code program: A b 1 Return Up Left Space F1 Ctrl+C Esc all exact.
 - `--harddrive stdisk` = GEMDOS drive C, `--auto C:\PRG` starts a program after boot.
-- EmuTOS 1.4, 192 KB UK image (`etos192uk.img`) - free, no Atari ROM in the kit.
+- EmuTOS 1.4, 192 KB UK image (`etos192uk.img`) - free, no Atari ROM in the kit. Downloads are tried three times; if
+  SourceForge stays away, the setup builds the tag VERSION_1_4 from GitHub with the kit's compiler (2027-01-02; runs the
+  same in Hatari, not byte for byte the official file; the macOS script's fallback was never run on a Mac).
 - HELLO.TOS: mintlib 109 KB, `LIBC=cmini` 13 KB; both checked in Hatari 2026-12-07 (text, then
   KEYS=57 back to the desktop). libcmini is pinned to master d4f4e0e: v0.54 fails with GCC 13.
 - STinG: docs/sting.md. The SLIP bridge `tools/slipbridge.c` (libslirp, no root; `make slip`, `make net`,

@@ -31,7 +31,8 @@ tools/setup-linux.sh          # about 30-60 minutes: GCC is built from source
 make ver
 ```
 
-`tools/setup-linux.sh gcc` (or `binutils sysroot libcmini emutos`) rebuilds only that part. Logs are
+`tools/setup-linux.sh gcc` (or `binutils sysroot libcmini emutos`) rebuilds only that part. If SourceForge does
+not answer, the setup builds EmuTOS 1.4 from its [source on GitHub](https://github.com/emutos/emutos) instead. Logs are
 in `build/logs/`.
 
 ## Setup (macOS)
