@@ -22,6 +22,7 @@
  */
 #define _XOPEN_SOURCE 700
 #define _DEFAULT_SOURCE
+#define _DARWIN_C_SOURCE      /* macOS: cfmakeraw, inet_aton and the faster baud rates, which _XOPEN_SOURCE hides there */
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -32,7 +33,7 @@
 #include <termios.h>
 #include <time.h>
 #include <unistd.h>
-#include <slirp/libslirp.h>
+#include <libslirp.h>        /* pkg-config gives its folder; <slirp/...> is not found with Homebrew */
 
 #define SLIP_END     0xC0
 #define SLIP_ESC     0xDB
